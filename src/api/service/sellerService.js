@@ -42,6 +42,11 @@ const sellerService = {
   addImage: (productId, payload) =>
     sellerAxiosInstance.post(SELLER_ENDPOINTS.ADD_IMAGE(productId), payload),
 
+  uploadImage: (productId, formData) =>
+    sellerAxiosInstance.post(SELLER_ENDPOINTS.UPLOAD_IMAGE(productId), formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+
   updateImage: (imageId, payload) =>
     sellerAxiosInstance.patch(SELLER_ENDPOINTS.UPDATE_IMAGE(imageId), payload),
 

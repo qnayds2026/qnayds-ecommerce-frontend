@@ -168,7 +168,7 @@ function SellerProducts() {
 
                       {/* Category */}
                       <td className="px-5 py-3 text-xs text-[#52647D]">
-                        {p.categoryId || '—'}
+                        {p.category?.name || p.categoryId || '—'}
                       </td>
 
                       {/* Variants count */}
