@@ -15,6 +15,7 @@ const SELLER_ENDPOINTS = {
   UPDATE_INVENTORY:(variantId) => `/variants/${variantId}/inventory`,
 
   ADD_IMAGE:       (productId) => `/products/${productId}/images`,
+  UPLOAD_IMAGE:    (productId) => `/products/${productId}/images/upload`,
   UPDATE_IMAGE:    (id)        => `/images/${id}`,
   DELETE_IMAGE:    (id)        => `/images/${id}`,
 

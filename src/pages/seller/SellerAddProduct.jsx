@@ -312,10 +312,11 @@ function SellerAddProduct() {
   const [showAddVar,   setShowAddVar]  = useState(false)
 
   /* image form */
-  const [imageUrl,  setImageUrl]  = useState('')
-  const [imageAlt,  setImageAlt]  = useState('')
-  const [imgLoading,setImgLoading]= useState(false)
-  const [imgError,  setImgError]  = useState('')
+  const [imageFile,  setImageFile]  = useState(null)
+  const [imageAlt,   setImageAlt]   = useState('')
+  const [imgPreview, setImgPreview] = useState('')
+  const [imgLoading, setImgLoading] = useState(false)
+  const [imgError,   setImgError]   = useState('')
 
   /* load categories */
   useEffect(() => {
@@ -375,21 +376,30 @@ function SellerAddProduct() {
   /* add image */
   const handleAddImage = async (e) => {
     e.preventDefault()
-    if (!imageUrl) return
+    if (!imageFile) return
     setImgLoading(true); setImgError('')
     try {
-      const res = await sellerService.addImage(productId, {
-        url: imageUrl,
-        altText: imageAlt || undefined,
-        sortOrder: images.length,
-      })
+      const formData = new FormData()
+      formData.append('image', imageFile)
+      if (imageAlt) formData.append('altText', imageAlt)
+      formData.append('sortOrder', images.length)
+
+      const res = await sellerService.uploadImage(productId, formData)
       setImages(imgs => [...imgs, res?.data])
-      setImageUrl(''); setImageAlt('')
+      setImageFile(null); setImageAlt(''); setImgPreview('')
     } catch (err) {
       setImgError(err.message)
     } finally {
       setImgLoading(false)
     }
+  }
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    setImageFile(file)
+    setImgPreview(URL.createObjectURL(file))
+    setImgError('')
   }
 
   /* delete image */
@@ -574,23 +584,44 @@ function SellerAddProduct() {
           {/* Add image form */}
           <form onSubmit={handleAddImage} className="space-y-3">
             {imgError && <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg p-2">{imgError}</p>}
+
+            {/* File picker */}
             <div>
               <label className="block text-sm font-semibold text-[#101A30] mb-1.5">
-                Image URL <span className="text-xs text-[#52647D] font-normal">(HTTPS required)</span>
+                Upload Image <span className="text-xs text-[#52647D] font-normal">(JPEG, PNG, WEBP · max 5 MB)</span>
               </label>
-              <input type="url" value={imageUrl} onChange={e => setImageUrl(e.target.value)}
-                placeholder="https://example.com/product.jpg"
-                className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-[#2864F0] focus:ring-2 focus:ring-[#2864F0]/10" />
+              <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-[#2864F0]/40 rounded-xl cursor-pointer hover:bg-blue-50/40 transition overflow-hidden">
+                {imgPreview ? (
+                  <img src={imgPreview} alt="preview" className="h-full w-full object-contain" />
+                ) : (
+                  <div className="flex flex-col items-center gap-1 text-[#52647D]">
+                    <Plus size={22} className="text-[#2864F0]" />
+                    <span className="text-sm font-medium text-[#2864F0]">Click to choose a file</span>
+                    <span className="text-xs">or drag and drop here</span>
+                  </div>
+                )}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </label>
+              {imageFile && (
+                <p className="text-xs text-[#52647D] mt-1 truncate">{imageFile.name}</p>
+              )}
             </div>
+
             <div>
-              <label className="block text-sm font-semibold text-[#101A30] mb-1.5">Alt Text</label>
+              <label className="block text-sm font-semibold text-[#101A30] mb-1.5">Alt Text <span className="text-xs text-[#52647D] font-normal">(optional)</span></label>
               <input type="text" value={imageAlt} onChange={e => setImageAlt(e.target.value)}
                 maxLength={200} placeholder="Describe the image for accessibility"
                 className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-[#2864F0] focus:ring-2 focus:ring-[#2864F0]/10" />
             </div>
-            <button type="submit" disabled={imgLoading || !imageUrl}
-              className="flex items-center gap-2 border-2 border-dashed border-[#2864F0]/40 text-[#2864F0] px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-50 disabled:opacity-50">
-              <Plus size={15} /> {imgLoading ? 'Adding…' : 'Add Image'}
+
+            <button type="submit" disabled={imgLoading || !imageFile}
+              className="flex items-center gap-2 bg-[#2864F0] text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-[#2878C8] disabled:opacity-50">
+              <Plus size={15} /> {imgLoading ? 'Uploading…' : 'Upload Image'}
             </button>
           </form>
         </div>
