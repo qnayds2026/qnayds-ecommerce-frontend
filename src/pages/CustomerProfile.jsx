@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Package, MapPin, Star, LogOut } from 'lucide-react'
+import { Package, MapPin, Star, LogOut, ShoppingBag } from 'lucide-react'
 import { apiRequest } from '../services/api'
+import ResellerEarningsSection from '../components/reseller/ResellerEarningsSection'
 
 function CustomerProfile() {
   const navigate = useNavigate()
@@ -97,6 +98,10 @@ function CustomerProfile() {
               <Package size={20} strokeWidth={1.5} />
               MY ORDERS
             </Link>
+            <Link to="/reseller/orders" className={sideLinkClass}>
+              <ShoppingBag size={20} strokeWidth={1.5} />
+              RESELLING ORDERS
+            </Link>
             <Link to="/reviews" className={sideLinkClass}>
               <Star size={20} strokeWidth={1.5} />
               MY REVIEWS
@@ -134,6 +139,9 @@ function CustomerProfile() {
           <div className="bg-[#F0F0F8] border border-gray-200 rounded px-4 py-3 text-sm text-[#52647D] w-full sm:w-64 break-all">
             {profile.email}
           </div>
+
+          {/* Reseller earnings & settlement – shown only for approved resellers */}
+          <ResellerEarningsSection />
         </section>
 
        

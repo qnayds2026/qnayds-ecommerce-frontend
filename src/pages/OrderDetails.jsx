@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { apiRequest } from '../services/api'
+import ResellingBadge from '../components/reseller/ResellingBadge'
+import ResellingPriceBreakdown from '../components/reseller/ResellingPriceBreakdown'
+import ResellerProfitSection from '../components/reseller/ResellerProfitSection'
+import OrderTrackingTimeline from '../components/reseller/OrderTrackingTimeline'
+import { isResellingOrder } from '../services/reseller/resellingStatus'
 
 function formatPrice(value) {
   return `₹${Number(value || 0).toLocaleString('en-IN')}`
@@ -716,10 +721,7 @@ function OrderDetails() {
   const items = order.orderItems || []
   const canCancel = order.status === 'PENDING_PAYMENT'
 
-  // Shipments of all seller orders (one order can have several sellers)
-  const shipments = (order.sellerOrders || [])
-    .map((so) => so.shipment)
-    .filter(Boolean)
+  // Shipments: now handled inside OrderTrackingTimeline via /orders/:id/tracking
 
   // NEW: payments of this order (empty for old orders)
   const payments = order.payments || []
@@ -733,9 +735,12 @@ function OrderDetails() {
       {/* Header */}
       <div className="bg-white rounded-lg shadow-sm p-5 md:p-6 mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-[#101A30]">
-            Order {order.orderNumber}
-          </h1>
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <h1 className="text-xl font-bold text-[#101A30]">
+              Order {order.orderNumber}
+            </h1>
+            {isResellingOrder(order) && <ResellingBadge />}
+          </div>
           <p className="text-sm text-[#52647D] mt-1">
             Placed on {formatDate(order.createdAt)}
           </p>
@@ -765,6 +770,11 @@ function OrderDetails() {
                   <p className="text-sm text-[#52647D] mt-1">
                     {formatPrice(item.unitPrice)} × {item.quantity}
                   </p>
+                  {item.resellerMargin != null && (
+                    <p className="text-xs text-purple-700 mt-1">
+                      Reseller margin: {formatPrice(item.resellerMargin)} / unit
+                    </p>
+                  )}
                 </div>
                 <p className="font-semibold text-[#101A30] shrink-0">
                   {formatPrice(item.subtotal)}
@@ -784,8 +794,13 @@ function OrderDetails() {
           {/* Delivery address */}
           <section className="bg-white rounded-lg shadow-sm p-5 md:p-6">
             <h2 className="text-lg font-semibold text-[#101A30] mb-4">
-              Delivery Address
+              {isResellingOrder(order) ? 'Recipient / Customer Address' : 'Delivery Address'}
             </h2>
+            {isResellingOrder(order) && (
+              <p className="text-xs text-purple-700 mb-3">
+                This is your customer's delivery address, stored when the order was placed.
+              </p>
+            )}
             <p className="font-medium text-[#101A30]">{order.deliveryName}</p>
             <p className="text-sm text-[#52647D] mt-1">{order.deliveryPhone}</p>
             <p className="text-sm text-[#52647D] mt-2">
@@ -840,20 +855,17 @@ function OrderDetails() {
         </div>
       </div>
 
-      {/* Shipping */}
-      <section className="bg-white rounded-lg shadow-sm p-5 md:p-6 mt-5">
-        <h2 className="text-lg font-semibold text-[#101A30] mb-4">Shipping</h2>
+      {/* Reselling price breakdown (only for reselling orders) */}
+      {isResellingOrder(order) && <ResellingPriceBreakdown order={order} />}
 
-        {shipments.length === 0 ? (
-          <p className="text-sm text-[#52647D]">Not shipped yet.</p>
-        ) : (
-          <div className="space-y-8">
-            {shipments.map((s) => (
-              <ShipmentTimeline key={s.id} shipment={s} orderPlacedAt={order.createdAt} />
-            ))}
-          </div>
-        )}
+      {/* Shipping / Order tracking */}
+      <section className="bg-white rounded-lg shadow-sm p-5 md:p-6 mt-5">
+        <h2 className="text-lg font-semibold text-[#101A30] mb-4">Order Tracking</h2>
+        <OrderTrackingTimeline order={order} />
       </section>
+
+      {/* Reseller profit & settlement (only for reselling orders) */}
+      {isResellingOrder(order) && <ResellerProfitSection order={order} />}
 
       {/* Returns */}
       <ReturnsSection order={order} />
