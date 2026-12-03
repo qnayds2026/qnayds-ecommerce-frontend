@@ -24,6 +24,7 @@ import OrderDetails    from '../pages/OrderDetails'
 import CustomerProfile from '../pages/CustomerProfile'
 import BecomeSeller    from '../pages/BecomeSeller'
 import NotificationsPage from '../pages/NotificationsPage'
+import MyReviews       from '../pages/MyReviews'
 
 // Admin pages
 import AdminDashboard  from '../pages/AdminDashboard'
@@ -50,7 +51,9 @@ import SellerInventory     from '../pages/seller/SellerInventory'
 import SellerShipments     from '../pages/seller/SellerShipments'
 import SellerPayments      from '../pages/seller/SellerPayments'
 
-
+// Reseller pages (inside customer account, no separate dashboard)
+import ResellerOrders from '../pages/reseller/ResellerOrders'
+import ResellerHub    from '../pages/reseller/ResellerHub'
 
 function AppRoutes() {
   return (
@@ -75,7 +78,9 @@ function AppRoutes() {
             <Route path="/customer"        element={<CustomerProfile />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/become-seller" element={<BecomeSeller />} />
-            
+            <Route path="/reviews"       element={<MyReviews />} />
+            <Route path="/reseller/orders" element={<ResellerOrders />} />
+            <Route path="/reseller"        element={<ResellerHub />} />
           </Route>
         </Route>
 

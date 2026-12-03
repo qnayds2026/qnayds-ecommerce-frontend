@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Package, Search } from 'lucide-react'
 import { apiRequest } from '../services/api'
+import ResellingBadge from '../components/reseller/ResellingBadge'
+import { isResellingOrder } from '../services/reseller/resellingStatus'
 
 // Dot colour for each status (unknown statuses use blue)
 const statusDot = {
@@ -25,6 +27,11 @@ const STATUS_FILTERS = [
 const PAYMENT_FILTERS = [
   { key: 'ONLINE', label: 'Online' },
   { key: 'COD', label: 'COD' },
+]
+
+const ORDER_TYPE_FILTERS = [
+  { key: 'normal', label: 'Normal orders' },
+  { key: 'reselling', label: 'Reselling orders' },
 ]
 
 // Labels for the shipment badge
@@ -124,6 +131,7 @@ function Orders() {
   const [selectedStatuses, setSelectedStatuses] = useState([])
   const [selectedTimes, setSelectedTimes] = useState([])
   const [selectedPayments, setSelectedPayments] = useState([])
+  const [selectedTypes, setSelectedTypes] = useState([])
 
   const currentYear = new Date().getFullYear()
   const timeFilters = [
@@ -185,6 +193,12 @@ function Orders() {
     return selectedPayments.includes(getPaymentMethod(order))
   }
 
+  const matchesType = (order) => {
+    if (selectedTypes.length === 0) return true
+    const isResell = isResellingOrder(order)
+    return selectedTypes.some((t) => (t === 'reselling' ? isResell : !isResell))
+  }
+
   const matchesQuery = (order) => {
     const q = query.trim().toLowerCase()
     if (!q) return true
@@ -200,6 +214,7 @@ function Orders() {
       matchesStatus(order) &&
       matchesTime(order) &&
       matchesPayment(order) &&
+      matchesType(order) &&
       matchesQuery(order)
   )
 
@@ -276,7 +291,7 @@ function Orders() {
             </div>
 
             {hasPaymentData && (
-              <div className="px-5 py-4">
+              <div className="px-5 py-4 border-b border-gray-100">
                 <p className="text-xs font-semibold text-[#101A30] mb-3">
                   PAYMENT
                 </p>
@@ -295,6 +310,25 @@ function Orders() {
                 ))}
               </div>
             )}
+
+            <div className="px-5 py-4">
+              <p className="text-xs font-semibold text-[#101A30] mb-3">
+                ORDER TYPE
+              </p>
+              {ORDER_TYPE_FILTERS.map((f) => (
+                <label key={f.key} className={checkboxLabel}>
+                  <input
+                    type="checkbox"
+                    checked={selectedTypes.includes(f.key)}
+                    onChange={() =>
+                      toggle(selectedTypes, setSelectedTypes, f.key)
+                    }
+                    className="w-4 h-4 accent-[#2864F0]"
+                  />
+                  {f.label}
+                </label>
+              ))}
+            </div>
           </aside>
 
           {/* Orders */}
@@ -360,6 +394,11 @@ function Orders() {
 
                       {/* Product info */}
                       <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                          {isResellingOrder(order) && (
+                            <ResellingBadge />
+                          )}
+                        </div>
                         <p className="font-medium text-[#101A30] truncate">
                           {item.productName || 'Item'}
                         </p>
@@ -371,6 +410,12 @@ function Orders() {
                         {item.quantity > 1 && (
                           <p className="text-sm text-[#52647D] mt-1">
                             Qty: {item.quantity}
+                          </p>
+                        )}
+                        {isResellingOrder(order) && order.deliveryName && (
+                          <p className="text-xs text-purple-700 mt-1">
+                            Ship to: {order.deliveryName},{' '}
+                            {order.deliveryCity}
                           </p>
                         )}
                       </div>
