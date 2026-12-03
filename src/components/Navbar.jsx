@@ -13,6 +13,7 @@ import {
   Store,
 } from 'lucide-react'
 import NotificationBell from './NotificationBell'
+import { clearResellerCache } from '../services/reseller/resellerProfileService'
 
 // Category id is the same as the slug returned by GET /categories
 const navCategories = [
@@ -87,6 +88,7 @@ function Navbar() {
   const handleLogout = () => {
     sessionStorage.removeItem('accessToken')
     sessionStorage.removeItem('user')
+    clearResellerCache()
     setUser(null)
     dispatch(clearCart())
     setMenuOpen(false)
@@ -198,6 +200,14 @@ function Navbar() {
                           >
                             <Package size={20} strokeWidth={1.5} />
                             Orders
+                          </Link>
+
+                          <Link
+                            to="/reseller"
+                            className="flex items-center gap-4 px-6 py-3 text-sm text-[#101A30] hover:bg-[#F0F0F8]"
+                          >
+                            <Store size={20} strokeWidth={1.5} />
+                            Reseller Hub
                           </Link>
 
                           <Link

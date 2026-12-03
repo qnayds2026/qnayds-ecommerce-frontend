@@ -11,6 +11,10 @@ import {
   formatStatusText,
   SETTLEMENT_STATUS,
 } from '../../services/reseller/resellingStatus'
+import {
+  checkResellerStatus,
+  setCachedResellerStatus,
+} from '../../services/reseller/resellerProfileService'
 
 /**
  * Reseller earnings & settlement history.
@@ -38,25 +42,31 @@ export default function ResellerEarningsSection() {
   const [isReseller, setIsReseller] = useState(true)
   const [statusFilter, setStatusFilter] = useState('')
 
-  const load = useCallback(() => {
+  const load = useCallback(async () => {
     setLoading(true)
     setError('')
-    Promise.all([
-      getEarningsSummary(),
-      listSettlements({ page: 1, limit: 20 }),
-    ])
-      .then(([sum, list]) => {
-        setSummary(sum)
-        setSettlements(list?.items || [])
-      })
-      .catch((err) => {
-        if (notResellerError(err)) {
-          setIsReseller(false)
-        } else {
-          setError(err?.message || 'Could not load your reseller earnings')
-        }
-      })
-      .finally(() => setLoading(false))
+    try {
+      const isApproved = await checkResellerStatus()
+      if (!isApproved) {
+        setIsReseller(false)
+        return
+      }
+      const [sum, list] = await Promise.all([
+        getEarningsSummary(),
+        listSettlements({ page: 1, limit: 20 }),
+      ])
+      setSummary(sum)
+      setSettlements(list?.items || [])
+    } catch (err) {
+      if (notResellerError(err)) {
+        setCachedResellerStatus('none')
+        setIsReseller(false)
+      } else {
+        setError(err?.message || 'Could not load your reseller earnings')
+      }
+    } finally {
+      setLoading(false)
+    }
   }, [])
 
   useEffect(() => {

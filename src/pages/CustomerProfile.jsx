@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Package, MapPin, Star, LogOut, ShoppingBag } from 'lucide-react'
 import { apiRequest } from '../services/api'
 import ResellerEarningsSection from '../components/reseller/ResellerEarningsSection'
+import { clearResellerCache } from '../services/reseller/resellerProfileService'
 
 function CustomerProfile() {
   const navigate = useNavigate()
@@ -31,6 +32,7 @@ function CustomerProfile() {
   const handleLogout = () => {
     sessionStorage.removeItem('accessToken')
     sessionStorage.removeItem('user')
+    clearResellerCache()
     navigate('/login')
   }
 

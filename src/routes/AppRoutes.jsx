@@ -53,6 +53,7 @@ import SellerPayments      from '../pages/seller/SellerPayments'
 
 // Reseller pages (inside customer account, no separate dashboard)
 import ResellerOrders from '../pages/reseller/ResellerOrders'
+import ResellerHub    from '../pages/reseller/ResellerHub'
 
 function AppRoutes() {
   return (
@@ -79,6 +80,7 @@ function AppRoutes() {
             <Route path="/become-seller" element={<BecomeSeller />} />
             <Route path="/reviews"       element={<MyReviews />} />
             <Route path="/reseller/orders" element={<ResellerOrders />} />
+            <Route path="/reseller"        element={<ResellerHub />} />
           </Route>
         </Route>
 

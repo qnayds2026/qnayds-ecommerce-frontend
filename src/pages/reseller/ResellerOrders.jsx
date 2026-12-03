@@ -9,6 +9,10 @@ import {
   formatPrice,
   formatStatusText,
 } from '../../services/reseller/resellingStatus'
+import {
+  checkResellerStatus,
+  setCachedResellerStatus,
+} from '../../services/reseller/resellerProfileService'
 
 /**
  * Reseller-specific order list.
@@ -47,28 +51,38 @@ export default function ResellerOrders() {
   const [error, setError] = useState('')
   const [page, setPage] = useState(1)
   const [pagination, setPagination] = useState({})
+  // null = not checked yet | false = no reseller profile | true = approved
+  const [isReseller, setIsReseller] = useState(null)
 
-  const load = (p = 1) => {
+  const load = async (p = 1) => {
     setLoading(true)
     setError('')
-    apiRequest(`/reseller/orders?page=${p}&limit=20`)
-      .then((res) => {
-        const data = res?.data || res
-        setOrders(data?.items || [])
-        setPagination({
-          total: data?.total || 0,
-          limit: data?.limit || 20,
-          page: data?.page || 1,
-        })
+    try {
+      const isApproved = await checkResellerStatus()
+      if (!isApproved) {
+        setIsReseller(false)
+        return
+      }
+      setIsReseller(true)
+      const res = await apiRequest(`/reseller/orders?page=${p}&limit=20`)
+      const data = res?.data || res
+      setOrders(data?.items || [])
+      setPagination({
+        total: data?.total || 0,
+        limit: data?.limit || 20,
+        page: data?.page || 1,
       })
-      .catch((err) => {
-        if (err?.status === 403 || err?.status === 404) {
-          setError('Your account does not have an approved reseller profile.')
-        } else {
-          setError(err?.message || 'Could not load reselling orders')
-        }
-      })
-      .finally(() => setLoading(false))
+    } catch (err) {
+      if (err?.status === 403 || err?.status === 404) {
+        setCachedResellerStatus('none')
+        setIsReseller(false)
+      } else {
+        setIsReseller(true)
+        setError(err?.message || 'Could not load reselling orders')
+      }
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -107,7 +121,28 @@ export default function ResellerOrders() {
           </div>
         )}
 
-        {!loading && error && (
+        {/* Not an approved reseller — friendly prompt, not an error */}
+        {!loading && isReseller === false && (
+          <div className="bg-white rounded-xl p-10 text-center">
+            <div className="text-5xl mb-3">🏪</div>
+            <h2 className="text-xl font-semibold text-[#101A30]">
+              You don't have an approved reseller profile yet
+            </h2>
+            <p className="text-sm text-[#52647D] mt-2 max-w-sm mx-auto">
+              Apply to become a reseller from your account page. Once your
+              profile is approved by QNAYDS, you can start placing reselling
+              orders and tracking your earnings here.
+            </p>
+            <Link
+              to="/customer"
+              className="inline-block mt-5 bg-purple-600 text-white px-6 py-3 rounded-lg text-sm font-semibold hover:bg-purple-700"
+            >
+              Go to My Account
+            </Link>
+          </div>
+        )}
+
+        {!loading && isReseller === true && error && (
           <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-4">
             <p className="font-medium mb-1">Could not load reselling orders</p>
             <p className="text-sm">{error}</p>
@@ -120,7 +155,7 @@ export default function ResellerOrders() {
           </div>
         )}
 
-        {!loading && !error && orders.length === 0 && (
+        {!loading && isReseller === true && !error && orders.length === 0 && (
           <div className="bg-white rounded-xl p-10 text-center">
             <div className="text-5xl mb-3">📦</div>
             <h2 className="text-xl font-semibold text-[#101A30]">No reselling orders yet</h2>
@@ -136,7 +171,7 @@ export default function ResellerOrders() {
           </div>
         )}
 
-        {!loading && !error && orders.length > 0 && (
+        {!loading && isReseller === true && !error && orders.length > 0 && (
           <div className="space-y-4">
             {orders.map((order) => {
               const items = order.orderItems || []
