@@ -50,6 +50,8 @@ import SellerInventory     from '../pages/seller/SellerInventory'
 import SellerShipments     from '../pages/seller/SellerShipments'
 import SellerPayments      from '../pages/seller/SellerPayments'
 
+
+
 function AppRoutes() {
   return (
     <BrowserRouter>
@@ -111,6 +113,7 @@ function AppRoutes() {
           </Route>
         </Route>
 
+        
         {/* ── Auth pages ── */}
         <Route path="/login"    element={<Login />} />
         <Route path="/register" element={<Register />} />
