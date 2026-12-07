@@ -118,8 +118,19 @@ export default function InvoiceView() {
     )
   }
 
-  const { summary, payment, deliveryAddress, customer, items, sellers } = invoice
-
+const {
+  shippingAddress = {},
+  items = [],
+  payment = null,
+} = invoice
+const deliveryAddress = shippingAddress
+const customer = { name: shippingAddress.name }
+const sellers = []
+const summary = {
+  subtotal: items.reduce((s, i) => s + Number(i.lineTotal || 0), 0),
+  shippingCharge: Number(invoice.shipping || 0),
+  total: invoice.total,
+}
   return (
     <div className="min-h-screen bg-[#F8F9FB] py-8 px-4">
 
@@ -167,7 +178,7 @@ export default function InvoiceView() {
               <p className="text-blue-200 text-xs uppercase tracking-widest mb-1">Tax Invoice</p>
               <p className="text-2xl font-bold">{invoice.invoiceNumber}</p>
               <p className="text-blue-200 text-sm mt-1">
-                {formatDate(invoice.orderDate)}
+                {formatDate(invoice.invoiceDate)}
               </p>
               <span
                 className={`inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold ${statusColor(
@@ -219,7 +230,7 @@ export default function InvoiceView() {
             </div>
             <div>
               <p className="text-[#8898AA] text-xs uppercase tracking-wide mb-1">Order Date</p>
-              <p className="font-semibold text-[#101A30]">{formatDate(invoice.orderDate)}</p>
+              <p className="font-semibold text-[#101A30]">{formatDate(invoice.invoiceDate)}</p>
             </div>
             <div>
               <p className="text-[#8898AA] text-xs uppercase tracking-wide mb-1">Payment</p>
@@ -263,9 +274,9 @@ export default function InvoiceView() {
                   {items.map((item, i) => (
                     <tr key={item.id || i} className="hover:bg-[#FAFAFA]">
                       <td className="px-4 py-3">
-                        <p className="font-medium text-[#101A30]">{item.productName}</p>
-                        {item.variantName && (
-                          <p className="text-xs text-[#52647D] mt-0.5">{item.variantName}</p>
+                        <p className="font-medium text-[#101A30]">{item.name}</p>
+                        {item.variant && (
+                          <p className="text-xs text-[#52647D] mt-0.5">{item.variant}</p>
                         )}
                       </td>
                       <td className="px-4 py-3 text-[#52647D] hidden sm:table-cell">
@@ -276,7 +287,7 @@ export default function InvoiceView() {
                       </td>
                       <td className="px-4 py-3 text-right text-[#101A30]">{item.quantity}</td>
                       <td className="px-4 py-3 text-right font-semibold text-[#101A30]">
-                        {formatPrice(item.subtotal, invoice.currency)}
+                        {formatPrice(item.lineTotal, invoice.currency)}
                       </td>
                     </tr>
                   ))}
