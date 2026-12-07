@@ -745,9 +745,17 @@ function OrderDetails() {
             Placed on {formatDate(order.createdAt)}
           </p>
         </div>
-        <span className="self-start sm:self-auto bg-[#F0F0F8] text-[#2864F0] text-xs font-semibold px-3 py-1.5 rounded-full">
-          {formatStatus(order.status)}
-        </span>
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+          <span className="bg-[#F0F0F8] text-[#2864F0] text-xs font-semibold px-3 py-1.5 rounded-full">
+            {formatStatus(order.status)}
+          </span>
+          <Link
+            to={`/orders/${orderId}/invoice`}
+            className="flex items-center gap-1.5 text-xs font-medium text-[#52647D] border border-gray-200 px-3 py-1.5 rounded-full hover:border-[#2864F0] hover:text-[#2864F0] transition-colors"
+          >
+            🧾 Invoice
+          </Link>
+        </div>
       </div>
 
       <div className="grid md:grid-cols-3 gap-5 mt-5">
