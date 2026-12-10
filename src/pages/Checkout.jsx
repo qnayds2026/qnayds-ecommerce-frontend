@@ -197,53 +197,11 @@ function Checkout() {
 
   // ── Handlers ─────────────────────────────────────────────────────────────
 
-  const handleToggleReselling = async (value) => {
-    setResellerError('')
-    if (!value) {
-      setIsReselling(false)
-      return
-    }
-    // Only check the API once per page load
-    if (resellerStatus === null) {
-      try {
-        const res = await apiRequest('/reseller/profile')
-        const status = res?.data?.status
-        setResellerStatus(status || 'none')
-        if (status !== 'APPROVED') {
-          setResellerError(
-            status === 'PENDING'
-              ? 'Your reseller application is pending approval. You cannot place reselling orders yet.'
-              : status === 'SUSPENDED'
-              ? 'Your reseller account has been suspended.'
-              : 'You do not have an approved reseller profile. Go to Reseller Hub to apply.'
-          )
-          return
-        }
-      } catch (err) {
-        const status = err.status
-        if (status === 404 || status === 403) {
-          setResellerStatus('none')
-          setResellerError(
-            'You do not have an approved reseller profile. Go to Reseller Hub to apply.'
-          )
-        } else {
-          setResellerError('Could not verify your reseller status. Please try again.')
-        }
-        return
-      }
-    } else if (resellerStatus !== 'APPROVED') {
-      setResellerError(
-        resellerStatus === 'PENDING'
-          ? 'Your reseller application is pending approval.'
-          : resellerStatus === 'SUSPENDED'
-          ? 'Your reseller account has been suspended.'
-          : 'You do not have an approved reseller profile. Go to Reseller Hub to apply.'
-      )
-      return
-    }
-    setIsReselling(true)
-  }
-
+  const handleToggleReselling = (value) => {
+  setResellerError('')
+  setIsReselling(value)
+}
+   
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }))
   }
@@ -334,67 +292,67 @@ function Checkout() {
   }
 
   // ── Place order ────────────────────────────────────────────────────────────
-  const handlePlaceOrder = async () => {
-    setError('')
-    const items = cart?.items || []
+ const handlePlaceOrder = async () => {
+  setError('')
+  const items = cart?.items || []
 
-    if (isReselling) {
-      if (!validateReselling(items)) return
-      setPlacing(true)
-      try {
-        const orderItems = items.map((item) => ({
-          variantId: item.variant.id,
-          quantity: item.quantity,
-          margin: (parseFloat(margins[item.variant.id]) || 0).toFixed(2),
-        }))
-        const body = {
-          items: orderItems,
-          customer: {
-            name: recipient.name.trim(),
-            phone: recipient.phone.trim(),
-            addressLine1: recipient.addressLine1.trim(),
-            ...(recipient.addressLine2.trim()
-              ? { addressLine2: recipient.addressLine2.trim() }
-              : {}),
-            city: recipient.city.trim(),
-            state: recipient.state.trim(),
-            postalCode: recipient.postalCode.trim(),
-          },
+  if (isReselling) {
+    if (!validateReselling(items)) return
+    setPlacing(true)
+    try {
+      const addrRes = await apiRequest('/addresses', {
+        method: 'POST',
+        body: JSON.stringify({
+          recipientName: recipient.name.trim(),
+          phone: recipient.phone.trim(),
+          addressLine1: recipient.addressLine1.trim(),
+          ...(recipient.addressLine2.trim()
+            ? { addressLine2: recipient.addressLine2.trim() }
+            : {}),
+          city: recipient.city.trim(),
+          state: recipient.state.trim(),
+          postalCode: recipient.postalCode.trim(),
+          country: 'India',
+        }),
+      })
+
+      const firstVid = items[0].variant.id
+      await apiRequest('/checkout', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        body: JSON.stringify({
+          addressId: addrRes.data.id,
           paymentMethod,
-          ...(shareCode.trim() ? { shareCode: shareCode.trim() } : {}),
-        }
-        await apiRequest('/reseller/orders', {
-          method: 'POST',
-          headers: { 'Idempotency-Key': crypto.randomUUID() },
-          body: JSON.stringify(body),
-        })
-        navigate('/reseller/orders')
-      } catch (err) {
-        setError(err.message || 'Could not place reselling order')
-      } finally {
-        setPlacing(false)
-      }
-    } else {
-      if (!selectedId) {
-        setError('Please select a delivery address.')
-        return
-      }
-      setPlacing(true)
-      try {
-        await apiRequest('/checkout', {
-          method: 'POST',
-          headers: { 'Idempotency-Key': crypto.randomUUID() },
-          body: JSON.stringify({ addressId: selectedId, paymentMethod }),
-        })
-        navigate('/orders')
-      } catch (err) {
-        setError(err.message || 'Could not place order')
-      } finally {
-        setPlacing(false)
-      }
+          isReselling: true,
+          resellerMargin: (parseFloat(margins[firstVid]) || 0).toFixed(2),
+        }),
+      })
+      navigate('/orders')
+    } catch (err) {
+      setError(err.message || 'Could not place reselling order')
+    } finally {
+      setPlacing(false)
+    }
+  } else {
+    if (!selectedId) {
+      setError('Please select a delivery address.')
+      return
+    }
+    setPlacing(true)
+    try {
+      await apiRequest('/checkout', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        body: JSON.stringify({ addressId: selectedId, paymentMethod }),
+      })
+      navigate('/orders')
+    } catch (err) {
+      setError(err.message || 'Could not place order')
+    } finally {
+      setPlacing(false)
     }
   }
-
+}
   // ── Loading / empty states ─────────────────────────────────────────────────
 
   if (loading) {
@@ -437,42 +395,7 @@ function Checkout() {
           {/* ── Left column ─────────────────────────────────────────────── */}
           <div className="lg:col-span-2 space-y-5">
 
-            {/* ── Reselling toggle ─────────────────────────────────────── */}
-            <div className="bg-white rounded-xl p-6">
-              <h2 className="text-lg font-bold text-[#101A30] mb-1">
-                Reselling this order?
-              </h2>
-              <p className="text-xs text-[#52647D] mb-4">
-                Enable this if you are placing the order on behalf of a customer and
-                want to add a reselling margin. Only available to approved resellers.
-              </p>
-              <div className="flex gap-3">
-                {[
-                  { value: false, label: 'No — order for myself' },
-                  { value: true, label: 'Yes — reselling order' },
-                ].map(({ value, label }) => (
-                  <button
-                    key={String(value)}
-                    type="button"
-                    onClick={() => handleToggleReselling(value)}
-                    className={`flex-1 py-2.5 rounded-lg border text-sm font-medium transition ${
-                      isReselling === value
-                        ? value
-                          ? 'border-purple-500 bg-purple-50 text-purple-700'
-                          : 'border-[#2864F0] bg-[#2864F0]/5 text-[#2864F0]'
-                        : 'border-gray-200 text-[#52647D] hover:bg-[#F0F0F8]'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {resellerError && (
-                <p className="mt-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                  {resellerError}
-                </p>
-              )}
-            </div>
+           
 
             {/* ── Reselling margin inputs ───────────────────────────────── */}
             {isReselling && (
@@ -828,6 +751,32 @@ function Checkout() {
                 </span>
               </label>
             </div>
+
+            {/* Reselling toggle */}
+<div className="mt-5">
+  <h3 className="text-sm font-bold text-[#101A30] mb-2">
+    Reselling this order?
+  </h3>
+  <div className="flex gap-3">
+    {[
+      { value: true, label: 'Yes' },
+      { value: false, label: 'No' },
+    ].map(({ value, label }) => (
+      <button
+        key={String(value)}
+        type="button"
+        onClick={() => handleToggleReselling(value)}
+        className={`px-6 py-2 rounded-lg border text-sm font-medium transition ${
+          isReselling === value
+            ? 'border-[#2864F0] bg-[#2864F0]/5 text-[#2864F0]'
+            : 'border-gray-200 text-[#52647D] hover:bg-[#F0F0F8]'
+        }`}
+      >
+        {label}
+      </button>
+    ))}
+  </div>
+</div>
 
             {isReselling && (
               <div className="mt-4 rounded-lg bg-purple-50 border border-purple-200 px-4 py-3">
