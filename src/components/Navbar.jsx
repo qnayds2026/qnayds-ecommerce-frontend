@@ -59,18 +59,22 @@ function Navbar() {
     setMenuOpen(false)
   }, [location.pathname])
 
-  // Re-check the logged-in user and cart count on every route change
-  useEffect(() => {
-    const currentUser = getStoredUser()
-    setUser(currentUser)
+  // Re-check the logged-in user on every route change
+useEffect(() => {
+  setUser(getStoredUser())
+}, [location.pathname])
 
-    const token = sessionStorage.getItem('accessToken')
-    if (token && currentUser?.role === 'CUSTOMER') {
-      dispatch(fetchCart())
-    } else {
-      dispatch(clearCart())
-    }
-  }, [location.pathname, dispatch])
+const token = sessionStorage.getItem('accessToken')
+const isCustomer = Boolean(token) && user?.role === 'CUSTOMER'
+
+// Load the cart only on first load or when the login changes
+useEffect(() => {
+  if (isCustomer) {
+    dispatch(fetchCart())
+  } else {
+    dispatch(clearCart())
+  }
+}, [isCustomer, token, dispatch])
 
   const displayName =
     user?.name ||

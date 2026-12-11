@@ -6,6 +6,7 @@ import { apiRequest } from '../services/api'
 import { addToCart } from '../store/cartSlice'
 import { Share2 } from 'lucide-react'
 import ReviewSection from '../components/ReviewSection'
+import { optimizedImage } from '../utils/imageUrl'
 
 function ProductDetails() {
   const { id } = useParams()
@@ -223,7 +224,7 @@ function ProductDetails() {
             <div className="bg-[#F0F0F8] rounded-xl aspect-square flex items-center justify-center overflow-hidden">
               {imageUrl ? (
                 <img
-                  src={imageUrl}
+                  src={optimizedImage(imageUrl, 1000)}
                   alt={product.name}
                   className="w-full h-full object-contain"
                 />
@@ -249,8 +250,9 @@ function ProductDetails() {
                     aria-pressed={selectedImageIndex === index}
                   >
                     <img
-                      src={image}
+                      src={optimizedImage(image, 200)}
                       alt={`${product.name} - Image ${index + 1}`}
+                      loading="lazy"
                       className="w-full h-full object-contain"
                     />
                   </button>
