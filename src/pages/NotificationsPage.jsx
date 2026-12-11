@@ -61,6 +61,8 @@ export default function NotificationsPage() {
     setUnreadCount((c) => Math.max(0, c - 1));
     try {
       await NotificationService.markAsRead(n.id);
+      window.dispatchEvent(new Event("notifications-changed"));
+
     } catch {
       fetchNotifications();
       fetchUnreadCount();
@@ -78,6 +80,8 @@ export default function NotificationsPage() {
   const markAllAsRead = async () => {
     try {
       await NotificationService.markAllAsRead();
+      window.dispatchEvent(new Event("notifications-changed"));
+
       setUnreadCount(0);
       fetchNotifications();
     } catch (err) {

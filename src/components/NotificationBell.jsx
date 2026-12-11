@@ -31,16 +31,22 @@ function NotificationBell() {
     }
   }, []);
 
-  // Refresh count on mount, on every route change, and every 30s
-  useEffect(() => {
-    fetchCount();
-  }, [fetchCount, location.pathname]);
+ // Refresh count on mount, every 30s, and when notifications change
+useEffect(() => {
+  fetchCount();
 
-  useEffect(() => {
-    const id = setInterval(fetchCount, POLL_MS);
-    return () => clearInterval(id);
-  }, [fetchCount]);
+  const id = setInterval(() => {
+    // No need to poll while the tab is in the background
+    if (!document.hidden) fetchCount();
+  }, POLL_MS);
 
+  window.addEventListener("notifications-changed", fetchCount);
+
+  return () => {
+    clearInterval(id);
+    window.removeEventListener("notifications-changed", fetchCount);
+  };
+}, [fetchCount]);
   // Close dropdown on outside click and on route change
   useEffect(() => {
     const onClick = (e) => {

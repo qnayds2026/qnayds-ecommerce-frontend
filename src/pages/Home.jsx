@@ -1,9 +1,9 @@
-
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useDispatch } from 'react-redux'
 import { apiRequest } from '../services/api'
 import { addToCart } from '../store/cartSlice'
+import { optimizedImage } from '../utils/imageUrl'
 import { Share2 } from 'lucide-react'
 
 // Get the cheapest active variant
@@ -338,7 +338,7 @@ function Home() {
                     <div className="h-14 flex items-center justify-center">
                       {category.imageUrl ? (
                         <img
-                          src={category.imageUrl}
+                          src={optimizedImage(category.imageUrl, 150)}
                           alt={category.name}
                           loading="lazy"
                           className="h-14 w-14 object-cover rounded-full group-hover:scale-110 transition-transform"
@@ -418,7 +418,7 @@ function Home() {
                       <Link to={`/product/${product.id}`} className="w-full h-full flex items-center justify-center">
                         {image ? (
                           <img
-                            src={image}
+                            src={optimizedImage(image, 600)}
                             alt={product.name}
                             loading="lazy"
                             className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"

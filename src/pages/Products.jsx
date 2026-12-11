@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useDispatch } from 'react-redux'
 import { apiRequest } from '../services/api'
+import { addToCart } from '../store/cartSlice'
+import { optimizedImage } from '../utils/imageUrl'
 
 function getStartingPrice(product) {
   const prices = (product.variants || [])
@@ -28,6 +31,7 @@ function getStartingVariant(product) {
 
 function Products() {
   const navigate = useNavigate()
+  const dispatch = useDispatch()
   const [searchParams, setSearchParams] = useSearchParams()
 
   // Filters live in the URL: /products?q=shoes&categoryId=abc&page=2
@@ -120,13 +124,15 @@ function Products() {
     try {
       setAddingId(product.id)
       setMessage('')
-      await apiRequest('/cart/items', {
-        method: 'POST',
-        body: JSON.stringify({ variantId: variant.id, quantity: 1 }),
-      })
+      // Redux thunk keeps the Navbar cart badge in sync
+      await dispatch(
+        addToCart({ variantId: variant.id, quantity: 1 })
+      ).unwrap()
       setMessage('Product added to cart!')
     } catch (err) {
-      setMessage(err.message || 'Could not add to cart')
+      setMessage(
+        typeof err === 'string' ? err : err?.message || 'Could not add to cart'
+      )
     } finally {
       setAddingId('')
     }
@@ -238,8 +244,9 @@ function Products() {
                     >
                       {image ? (
                         <img
-                          src={image}
+                          src={optimizedImage(image, 600)}
                           alt={product.name}
+                          loading="lazy"
                           className="w-full h-full object-contain"
                         />
                       ) : (

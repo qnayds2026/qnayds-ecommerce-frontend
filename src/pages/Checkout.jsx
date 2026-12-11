@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { apiRequest } from '../services/api'
 import { formatPrice } from '../services/reseller/resellingStatus'
+import { useDispatch } from 'react-redux'
+import { fetchCart } from '../store/cartSlice'
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -92,6 +94,7 @@ function ResellingPreview({ items, margins, shippingCharge }) {
 
 function Checkout() {
   const navigate = useNavigate()
+  const dispatch = useDispatch()
 
   // Cart + addresses
   const [cart, setCart] = useState(null)
@@ -327,6 +330,7 @@ function Checkout() {
           resellerMargin: (parseFloat(margins[firstVid]) || 0).toFixed(2),
         }),
       })
+      dispatch(fetchCart({ force: true }))
       navigate('/orders')
     } catch (err) {
       setError(err.message || 'Could not place reselling order')
@@ -345,6 +349,7 @@ function Checkout() {
         headers: { 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({ addressId: selectedId, paymentMethod }),
       })
+      dispatch(fetchCart({ force: true }))
       navigate('/orders')
     } catch (err) {
       setError(err.message || 'Could not place order')
