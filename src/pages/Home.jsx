@@ -4,6 +4,7 @@ import { useDispatch } from 'react-redux'
 import { apiRequest } from '../services/api'
 import { addToCart } from '../store/cartSlice'
 import { optimizedImage } from '../utils/imageUrl'
+import { CategoryGridSkeleton, ProductGridSkeleton } from '../components/Skeleton'
 import { Share2 } from 'lucide-react'
 
 // Get the cheapest active variant
@@ -319,7 +320,7 @@ function Home() {
           </div>
 
           {loading ? (
-            <p className="text-[#52647D] py-6">Loading categories...</p>
+            <CategoryGridSkeleton count={6} />
           ) : categories.length === 0 ? (
             <div className="bg-[#F0F0F8] rounded-xl p-8 text-center">
               <p className="text-[#52647D]">No categories available yet.</p>
@@ -388,7 +389,7 @@ function Home() {
           </div>
 
           {loading ? (
-            <p className="text-[#52647D] py-6">Loading products...</p>
+            <ProductGridSkeleton count={8} />
           ) : products.length === 0 ? (
             <div className="bg-[#F0F0F8] rounded-xl p-10 text-center">
               <div className="text-4xl mb-3">📦</div>

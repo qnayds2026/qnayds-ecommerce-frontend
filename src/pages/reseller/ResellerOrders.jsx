@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Package } from 'lucide-react'
 import { apiRequest } from '../../services/api'
 import ResellingBadge from '../../components/reseller/ResellingBadge'
+import { InlineRowsSkeleton } from '../../components/Skeleton'
 import {
   EARNING_STATUS,
   formatDateTime,
@@ -116,8 +117,8 @@ export default function ResellerOrders() {
         </div>
 
         {loading && (
-          <div className="bg-white rounded-xl p-10 text-center text-[#52647D]">
-            Loading your reselling orders...
+          <div className="bg-white rounded-xl p-6">
+            <InlineRowsSkeleton count={3} />
           </div>
         )}
 

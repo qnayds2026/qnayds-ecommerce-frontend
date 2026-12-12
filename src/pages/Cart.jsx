@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { fetchCart, updateCartItem, removeCartItem } from '../store/cartSlice'
+import { CartSkeleton } from '../components/Skeleton'
 
 function Cart() {
   const navigate = useNavigate()
@@ -40,7 +41,7 @@ function Cart() {
   }
 
   if (loading && !cart) {
-    return <div className="p-10 text-center">Loading cart...</div>
+    return <CartSkeleton />
   }
 
   if (error && !cart) {

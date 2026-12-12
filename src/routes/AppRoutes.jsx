@@ -9,6 +9,7 @@ import AdminLayout from '../layouts/AdminLayout'
 
 // Guards
 import ProtectedRoute from '../components/ProtectedRoute'
+import { RouteFallbackSkeleton } from '../components/Skeleton'
 
 // Public / Customer pages
 const Home = lazy(() => import('../pages/Home'))
@@ -61,13 +62,7 @@ const ResellerHub = lazy(() => import('../pages/reseller/ResellerHub'))
 function AppRoutes() {
   return (
     <BrowserRouter>
-      <Suspense
-        fallback={
-          <div className="min-h-[50vh] flex items-center justify-center">
-            <p className="text-sm text-gray-500">Loading...</p>
-          </div>
-        }
-      >
+      <Suspense fallback={<RouteFallbackSkeleton />}>
         <Routes>
 
           {/* Public & Customer pages */}

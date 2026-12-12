@@ -6,6 +6,7 @@ import { useDispatch } from 'react-redux'
 import { apiRequest } from '../services/api'
 import { addToCart } from '../store/cartSlice'
 import { optimizedImage } from '../utils/imageUrl'
+import { ProductGridSkeleton } from '../components/Skeleton'
 
 function getStartingPrice(product) {
   const prices = (product.variants || [])
@@ -214,7 +215,7 @@ function Products() {
         {/* Products grid */}
         <div className="mt-8">
           {loading ? (
-            <p className="text-[#52647D]">Loading products...</p>
+            <ProductGridSkeleton count={8} columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6" />
           ) : products.length === 0 ? (
             <div className="text-center py-16">
               <div className="text-5xl mb-4">🔍</div>

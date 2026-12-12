@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../../services/api'
+import { InlineRowsSkeleton } from '../Skeleton'
 import {
   formatDateTime,
   ORDER_LIFECYCLE,
@@ -74,7 +75,7 @@ export default function OrderTrackingTimeline({ order }) {
   }
 
   if (loading) {
-    return <p className="text-sm text-[#52647D]">Loading tracking...</p>
+    return <InlineRowsSkeleton count={2} />
   }
 
   const data = tracking || order

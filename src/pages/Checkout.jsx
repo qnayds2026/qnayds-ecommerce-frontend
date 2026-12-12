@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { apiRequest } from '../services/api'
 import { formatPrice } from '../services/reseller/resellingStatus'
-import { useDispatch } from 'react-redux'
-import { fetchCart } from '../store/cartSlice'
+import { useDispatch, useSelector } from 'react-redux'
+import { clearCart } from '../store/cartSlice'
+import { CheckoutSkeleton } from '../components/Skeleton'
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -95,6 +96,7 @@ function ResellingPreview({ items, margins, shippingCharge }) {
 function Checkout() {
   const navigate = useNavigate()
   const dispatch = useDispatch()
+  const reduxCart = useSelector((state) => state.cart)
 
   // Cart + addresses
   const [cart, setCart] = useState(null)
@@ -141,8 +143,13 @@ function Checkout() {
 
     async function load() {
       try {
+        const hasFreshCart =
+          reduxCart?.data &&
+          reduxCart.lastFetchedAt &&
+          Date.now() - reduxCart.lastFetchedAt < 3000
+
         const [cartRes, addrRes] = await Promise.all([
-          apiRequest('/cart'),
+          hasFreshCart ? Promise.resolve({ data: reduxCart.data }) : apiRequest('/cart'),
           apiRequest('/addresses'),
         ])
         setCart(cartRes.data)
@@ -158,6 +165,7 @@ function Checkout() {
       }
     }
     load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigate])
 
   // ── Quote: fetch shipping charge when first item margin is entered ────────
@@ -330,7 +338,7 @@ function Checkout() {
           resellerMargin: (parseFloat(margins[firstVid]) || 0).toFixed(2),
         }),
       })
-      dispatch(fetchCart({ force: true }))
+      dispatch(clearCart())
       navigate('/orders')
     } catch (err) {
       setError(err.message || 'Could not place reselling order')
@@ -349,7 +357,7 @@ function Checkout() {
         headers: { 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({ addressId: selectedId, paymentMethod }),
       })
-      dispatch(fetchCart({ force: true }))
+      dispatch(clearCart())
       navigate('/orders')
     } catch (err) {
       setError(err.message || 'Could not place order')
@@ -361,11 +369,7 @@ function Checkout() {
   // ── Loading / empty states ─────────────────────────────────────────────────
 
   if (loading) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center bg-[#F0F0F8]">
-        <p className="text-[#52647D]">Loading checkout...</p>
-      </div>
-    )
+    return <CheckoutSkeleton />
   }
 
   const items = cart?.items || []

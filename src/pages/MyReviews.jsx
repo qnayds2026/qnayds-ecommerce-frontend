@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Star } from 'lucide-react'
 import { apiRequest } from '../services/api'
+import { ListCardsSkeleton } from '../components/Skeleton'
 
 function formatDate(value) {
   if (!value) return ''
@@ -125,11 +126,7 @@ function MyReviews() {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center bg-[#F0F0F8]">
-        <p className="text-[#52647D]">Loading your reviews...</p>
-      </div>
-    )
+    return <ListCardsSkeleton count={3} maxWidth="max-w-3xl" />
   }
 
   return (

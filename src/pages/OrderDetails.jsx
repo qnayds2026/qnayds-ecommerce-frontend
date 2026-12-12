@@ -6,6 +6,7 @@ import ResellingPriceBreakdown from '../components/reseller/ResellingPriceBreakd
 import ResellerProfitSection from '../components/reseller/ResellerProfitSection'
 import OrderTrackingTimeline from '../components/reseller/OrderTrackingTimeline'
 import { isResellingOrder } from '../services/reseller/resellingStatus'
+import { InlineRowsSkeleton, OrderDetailsSkeleton } from '../components/Skeleton'
 
 function formatPrice(value) {
   return `₹${Number(value || 0).toLocaleString('en-IN')}`
@@ -496,7 +497,7 @@ function ReturnsSection({ order }) {
 
       {/* My returns for this order */}
       {loadingReturns ? (
-        <p className="text-sm text-[#52647D]">Loading returns...</p>
+        <InlineRowsSkeleton count={2} />
       ) : returns.length === 0 ? (
         !showForm && <p className="text-sm text-[#52647D]">No return requests for this order.</p>
       ) : (
@@ -695,11 +696,7 @@ function OrderDetails() {
   }
 
   if (loading) {
-    return (
-      <div className="max-w-5xl mx-auto px-4 py-10 text-[#52647D]">
-        Loading order...
-      </div>
-    )
+    return <OrderDetailsSkeleton />
   }
 
   if (error || !order) {

@@ -4,6 +4,7 @@ import { Package, MapPin, Star, LogOut, ShoppingBag } from 'lucide-react'
 import { apiRequest } from '../services/api'
 import ResellerEarningsSection from '../components/reseller/ResellerEarningsSection'
 import { clearResellerCache } from '../services/reseller/resellerProfileService'
+import { ListCardsSkeleton } from '../components/Skeleton'
 
 function CustomerProfile() {
   const navigate = useNavigate()
@@ -37,11 +38,7 @@ function CustomerProfile() {
   }
 
   if (loading) {
-    return (
-      <div className="max-w-6xl mx-auto px-4 py-10 text-[#52647D]">
-        Loading your profile...
-      </div>
-    )
+    return <ListCardsSkeleton count={3} maxWidth="max-w-6xl" />
   }
 
   if (error || !profile) {

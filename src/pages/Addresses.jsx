@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiRequest } from '../services/api'
+import { ListCardsSkeleton } from '../components/Skeleton'
 
 const emptyForm = {
   recipientName: '',
@@ -111,11 +112,7 @@ function Addresses() {
     'w-full bg-[#F0F0F8] px-4 py-3 rounded-lg outline-none text-sm text-[#101A30]'
 
   if (loading) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center bg-[#F0F0F8]">
-        <p className="text-[#52647D]">Loading addresses...</p>
-      </div>
-    )
+    return <ListCardsSkeleton count={3} maxWidth="max-w-3xl" />
   }
 
   return (

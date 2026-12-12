@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { apiRequest } from '../services/api'
+import { ProductGridSkeleton } from '../components/Skeleton'
 
 function Wishlist() {
   const navigate = useNavigate()
@@ -67,9 +68,7 @@ function Wishlist() {
         </div>
 
         {loading ? (
-          <div className="text-center py-20 text-[#52647D]">
-            Loading wishlist...
-          </div>
+          <ProductGridSkeleton count={4} columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6" />
         ) : error ? (
           <div className="bg-red-50 text-red-600 p-4 rounded-lg">
             {error}

@@ -4,6 +4,7 @@ import { Package, Search } from 'lucide-react'
 import { apiRequest } from '../services/api'
 import ResellingBadge from '../components/reseller/ResellingBadge'
 import { isResellingOrder } from '../services/reseller/resellingStatus'
+import { OrdersSkeleton } from '../components/Skeleton'
 
 // Dot colour for each status (unknown statuses use blue)
 const statusDot = {
@@ -227,11 +228,7 @@ function Orders() {
     'flex items-center gap-3 text-sm text-[#101A30] mb-2 cursor-pointer'
 
   if (loading) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center bg-[#F0F0F8]">
-        <p className="text-[#52647D]">Loading orders...</p>
-      </div>
-    )
+    return <OrdersSkeleton />
   }
 
   return (

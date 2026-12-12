@@ -7,6 +7,7 @@ import { addToCart } from '../store/cartSlice'
 import { Share2 } from 'lucide-react'
 import ReviewSection from '../components/ReviewSection'
 import { optimizedImage } from '../utils/imageUrl'
+import { ProductDetailsSkeleton } from '../components/Skeleton'
 
 function ProductDetails() {
   const { id } = useParams()
@@ -181,11 +182,7 @@ function ProductDetails() {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center bg-[#F0F0F8]">
-        <p className="text-[#52647D]">Loading product...</p>
-      </div>
-    )
+    return <ProductDetailsSkeleton />
   }
 
   if (error || !product) {

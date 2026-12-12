@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { apiRequest } from '../services/api'
+import { ListCardsSkeleton } from '../components/Skeleton'
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -80,11 +81,7 @@ export default function InvoiceView() {
   }, [orderId, navigate])
 
   if (loading) {
-    return (
-      <div className="max-w-4xl mx-auto px-4 py-16 text-center text-[#52647D]">
-        Loading invoice…
-      </div>
-    )
+    return <ListCardsSkeleton count={2} maxWidth="max-w-4xl" />
   }
 
   if (error || !invoice) {

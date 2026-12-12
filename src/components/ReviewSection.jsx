@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Star } from 'lucide-react'
 import { apiRequest } from '../services/api'
+import { InlineRowsSkeleton } from './Skeleton'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -384,7 +385,7 @@ function ReviewSection({ productId }) {
 
       {/* Review list */}
       {loadingList ? (
-        <p className="text-sm text-[#52647D]">Loading reviews...</p>
+        <InlineRowsSkeleton count={3} />
       ) : listError ? (
         <p className="text-sm text-red-500">{listError}</p>
       ) : reviews.length === 0 ? (

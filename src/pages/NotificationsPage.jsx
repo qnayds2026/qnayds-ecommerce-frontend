@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import NotificationService from "../api/service/NotificationService";
+import { InlineRowsSkeleton } from "../components/Skeleton";
 
 const LIMIT = 10;
 
@@ -115,7 +116,7 @@ export default function NotificationsPage() {
       </div>
 
       {error && <p style={{ color: "crimson" }}>{error}</p>}
-      {loading && <p>Loading...</p>}
+      {loading && <InlineRowsSkeleton count={4} />}
       {!loading && !error && notifications.length === 0 && <p>No notifications yet.</p>}
 
       <ul style={{ listStyle: "none", padding: 0 }}>

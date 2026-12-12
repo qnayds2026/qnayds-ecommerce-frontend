@@ -13,22 +13,28 @@ export const fetchCart = createAsyncThunk(
     }
   },
   {
-    // Skip duplicate GET requests, except forced refreshes
-    condition: (arg, { getState }) => arg?.force || !getState().cart.loading,
+    // Skip duplicate or immediately-repeated GET requests unless forced
+    condition: (arg, { getState }) => {
+      if (arg?.force) return true
+      const { loading, data, lastFetchedAt } = getState().cart
+      if (loading) return false
+      if (data && lastFetchedAt && Date.now() - lastFetchedAt < 3000) return false
+      return true
+    },
   }
 )
 
-// Add item and refresh cart
+// Add item (POST /cart/items already returns the updated cart)
 export const addToCart = createAsyncThunk(
   'cart/addToCart',
-  async ({ variantId, quantity = 1 }, { dispatch, rejectWithValue }) => {
+  async ({ variantId, quantity = 1 }, { rejectWithValue }) => {
     try {
-      await apiRequest('/cart/items', {
+      const res = await apiRequest('/cart/items', {
         method: 'POST',
         body: JSON.stringify({ variantId, quantity }),
       })
 
-      await dispatch(fetchCart({ force: true }))
+      return res?.data ?? null
     } catch (err) {
       return rejectWithValue(err.message || 'Could not add to cart')
     }
@@ -52,16 +58,16 @@ export const updateCartItem = createAsyncThunk(
   }
 )
 
-// Remove item and refresh cart
+// Remove item (DELETE /cart/items/:id already returns the updated cart)
 export const removeCartItem = createAsyncThunk(
   'cart/removeCartItem',
-  async (itemId, { dispatch, rejectWithValue }) => {
+  async (itemId, { rejectWithValue }) => {
     try {
-      await apiRequest(`/cart/items/${itemId}`, {
+      const res = await apiRequest(`/cart/items/${itemId}`, {
         method: 'DELETE',
       })
 
-      await dispatch(fetchCart({ force: true }))
+      return res?.data ?? null
     } catch (err) {
       return rejectWithValue(err.message || 'Could not remove item')
     }
@@ -76,6 +82,7 @@ const cartSlice = createSlice({
     loading: false,
     error: '',
     currentRequestId: null,
+    lastFetchedAt: 0,
   },
 
   reducers: {
@@ -84,6 +91,7 @@ const cartSlice = createSlice({
       state.error = ''
       state.loading = false
       state.currentRequestId = null
+      state.lastFetchedAt = 0
     },
   },
 
@@ -102,6 +110,7 @@ const cartSlice = createSlice({
         state.loading = false
         state.data = action.payload
         state.currentRequestId = null
+        state.lastFetchedAt = Date.now()
       })
 
       .addCase(fetchCart.rejected, (state, action) => {
@@ -113,11 +122,30 @@ const cartSlice = createSlice({
         state.currentRequestId = null
       })
 
+      .addCase(addToCart.fulfilled, (state, action) => {
+        if (action.payload) {
+          state.data = action.payload
+          state.loading = false
+          state.currentRequestId = null
+          state.lastFetchedAt = Date.now()
+        }
+      })
+
       .addCase(updateCartItem.fulfilled, (state, action) => {
         state.data = action.payload
         // An older GET still running must not overwrite this newer data
         state.loading = false
         state.currentRequestId = null
+        state.lastFetchedAt = Date.now()
+      })
+
+      .addCase(removeCartItem.fulfilled, (state, action) => {
+        if (action.payload) {
+          state.data = action.payload
+          state.loading = false
+          state.currentRequestId = null
+          state.lastFetchedAt = Date.now()
+        }
       })
   },
 })

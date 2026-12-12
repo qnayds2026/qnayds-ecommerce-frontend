@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiRequest } from '../services/api'
+import { CategoryGridSkeleton } from '../components/Skeleton'
 
 // Emoji icons for known categories (matched by name)
 const categoryIcons = {
@@ -64,7 +65,7 @@ function Categories() {
         )}
 
         {loading ? (
-          <p className="text-[#52647D]">Loading categories...</p>
+          <CategoryGridSkeleton count={8} columnsClass="grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 md:gap-6" />
         ) : categories.length === 0 ? (
           <div className="bg-[#F0F0F8] rounded-xl p-10 text-center">
             <p className="text-[#52647D]">No categories available yet.</p>
