@@ -26,7 +26,6 @@ const Addresses = lazy(() => import('../pages/Addresses'))
 const OrderDetails = lazy(() => import('../pages/OrderDetails'))
 const InvoiceView = lazy(() => import('../pages/InvoiceView'))
 const CustomerProfile = lazy(() => import('../pages/CustomerProfile'))
-const BecomeSeller = lazy(() => import('../pages/BecomeSeller'))
 const NotificationsPage = lazy(() => import('../pages/NotificationsPage'))
 const MyReviews = lazy(() => import('../pages/MyReviews'))
 
@@ -83,7 +82,6 @@ function AppRoutes() {
               <Route path="/addresses" element={<Addresses />} />
               <Route path="/customer" element={<CustomerProfile />} />
               <Route path="/notifications" element={<NotificationsPage />} />
-              <Route path="/become-seller" element={<BecomeSeller />} />
               <Route path="/reviews" element={<MyReviews />} />
               <Route path="/reseller/orders" element={<ResellerOrders />} />
               <Route path="/reseller" element={<ResellerHub />} />
