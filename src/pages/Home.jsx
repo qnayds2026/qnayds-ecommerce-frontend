@@ -13,7 +13,6 @@ import {
   Share2,
   ShieldCheck,
   ShoppingCart,
-  Truck,
   X,
 } from 'lucide-react'
 import { apiRequest } from '../services/api'
@@ -456,28 +455,16 @@ function Home() {
         </section>
 
         {/* Standard Trust & Service Bar */}
-        <section className="mt-5 rounded-xl border border-[#EAEAEA] bg-white grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#F0F0F4]">
-          <div className="flex items-center gap-3 px-4 py-3.5">
-            <span className="w-9 h-9 rounded-lg bg-[#F0F0F8] text-[#2864F0] flex items-center justify-center shrink-0">
-              <Truck size={18} />
-            </span>
-            <div>
-              <p className="text-xs sm:text-sm font-semibold text-[#101A30]">
-                Free Delivery
-              </p>
-              <p className="text-[11px] text-[#52647D]">Tracked shipping across India</p>
-            </div>
-          </div>
-
+        <section className="mt-5 rounded-xl border border-[#EAEAEA] bg-white grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#F0F0F4]">
           <div className="flex items-center gap-3 px-4 py-3.5">
             <span className="w-9 h-9 rounded-lg bg-[#F0F0F8] text-[#2864F0] flex items-center justify-center shrink-0">
               <Banknote size={18} />
             </span>
             <div>
               <p className="text-xs sm:text-sm font-semibold text-[#101A30]">
-                Cash on Delivery
+                Payment Methods
               </p>
-              <p className="text-[11px] text-[#52647D]">COD & Razorpay online pay</p>
+              <p className="text-[11px] text-[#52647D]">COD & Online Payment Available</p>
             </div>
           </div>
 
@@ -862,16 +849,11 @@ function Home() {
                           )}
                         </div>
 
-                        <div className="mt-2.5 flex items-center justify-between gap-2">
-                          <span className="inline-block rounded-full bg-[#F0F0F8] px-2.5 py-0.5 text-[11px] font-medium text-[#101A30]">
-                            Free Delivery
-                          </span>
-                          {product.brand && (
-                            <span className="text-[11px] font-medium text-[#52647D] truncate">
-                              {product.brand}
-                            </span>
-                          )}
-                        </div>
+                        {product.brand && (
+                          <p className="mt-2 text-[11px] font-medium text-[#52647D] truncate">
+                            {product.brand}
+                          </p>
+                        )}
                       </div>
                     </div>
 

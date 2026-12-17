@@ -100,7 +100,7 @@ function ApplyForm({ onSuccess }) {
       const body = { displayName: displayName.trim() }
       if (phone.trim()) body.phone = phone.trim()
       const profile = await applyResellerProfile(body)
-      setCachedResellerStatus('none') // still pending, not approved
+      setCachedResellerStatus(profile.status === 'APPROVED' ? 'approved' : 'none')
       onSuccess(profile)
     } catch (err) {
       setApiError(err?.message || 'Could not submit application')
@@ -114,8 +114,7 @@ function ApplyForm({ onSuccess }) {
       <div className="text-5xl mb-3">🏪</div>
       <h2 className="text-xl font-semibold text-[#101A30] mb-1">Become a Reseller</h2>
       <p className="text-sm text-[#52647D] mb-6">
-        Apply to become a QNAYDS reseller. Your application will be reviewed and you'll be
-        notified once approved.
+        Create your QNAYDS reseller profile to start sharing products and earning margins right away.
       </p>
       <form onSubmit={submit} className="text-left space-y-4">
         <div>
@@ -148,7 +147,7 @@ function ApplyForm({ onSuccess }) {
           disabled={submitting}
           className="w-full bg-purple-600 text-white py-3 rounded-lg font-semibold hover:bg-purple-700 disabled:opacity-50"
         >
-          {submitting ? 'Submitting…' : 'Apply to become a Reseller'}
+          {submitting ? 'Creating profile…' : 'Become a Reseller'}
         </button>
       </form>
     </div>
@@ -995,7 +994,13 @@ export default function ResellerHub() {
 
   const handleApplied = (p) => {
     setProfile(p)
-    setPhase('pending')
+    if (p.status === 'APPROVED') {
+      setCachedResellerStatus('approved')
+      setPhase('approved')
+    } else {
+      setCachedResellerStatus('none')
+      setPhase('pending')
+    }
   }
 
   const handleUpdated = (p) => {
