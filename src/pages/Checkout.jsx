@@ -413,9 +413,7 @@ function Checkout() {
                   Set your reselling margin
                 </h2>
                 <p className="text-xs text-[#52647D] mb-4">
-                  Enter the margin per unit you want to earn on each item. The
-                  maximum allowed margin is set by QNAYDS and enforced by the
-                  backend.
+                  Enter the margin per unit you want to earn on each item.
                 </p>
 
                 <div className="space-y-4">
