@@ -131,6 +131,15 @@ useEffect(() => {
 
             {/* Customer Actions */}
             <div className="flex items-center gap-5 text-[#101A30]">
+              {(!user || user.role === 'CUSTOMER') && (
+                <Link
+                  to="/become-seller"
+                  className="hidden md:block hover:text-[#2864F0] text-sm font-medium"
+                >
+                  Become a Seller
+                </Link>
+              )}
+
               <Link
                 to="/wishlist"
                 aria-label="Wishlist"
@@ -227,6 +236,15 @@ useEffect(() => {
                           >
                             <Bell size={20} strokeWidth={1.5} />
                             Notifications
+                          </Link>
+
+                          {/* Mobile only: the navbar link is hidden on small screens */}
+                          <Link
+                            to="/become-seller"
+                            className="md:hidden flex items-center gap-4 px-6 py-3 text-sm text-[#101A30] hover:bg-[#F0F0F8]"
+                          >
+                            <Store size={20} strokeWidth={1.5} />
+                            Become a Seller
                           </Link>
                         </>
                       )}
