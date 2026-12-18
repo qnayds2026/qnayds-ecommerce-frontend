@@ -11,10 +11,11 @@
  *   body: { carrierName, trackingNumber, trackingUrl? }
  */
 import sellerService from '../../api/service/sellerService'
+import WhatsAppButton from '../../components/WhatsAppButton'
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 // NEW: CreditCard icon added
-import { ArrowLeft, Truck, Package, MapPin, Clock, CreditCard } from 'lucide-react'
+import { ArrowLeft, Truck, Package, MapPin, Clock, CreditCard, Phone, ShieldCheck, Store } from 'lucide-react'
 
 const STATUS_COLOR = {
   PENDING:    'bg-yellow-100 text-yellow-700',
@@ -56,6 +57,18 @@ const PAYMENT_COLOR = {
   CAPTURED: 'bg-green-100  text-green-700',
 }
 
+const VERIFY_COLOR = {
+  PENDING:      'bg-yellow-100 text-yellow-700',
+  VERIFIED:     'bg-green-100  text-green-700',
+  NOT_VERIFIED: 'bg-red-100    text-red-700',
+}
+
+const VERIFY_LABEL = {
+  PENDING:      'Pending',
+  VERIFIED:     'Verified',
+  NOT_VERIFIED: 'Not Verified',
+}
+
 function SellerOrderDetails() {
   const { orderId } = useParams()
   const navigate    = useNavigate()
@@ -77,14 +90,64 @@ function SellerOrderDetails() {
   const [shipSuccess, setShipSuccess] = useState('')
   const [showShipForm,setShowShipForm]= useState(false)
 
+  /* customer & reseller contact + customer verification */
+  const [customerContact, setCustomerContact] = useState(null)
+  const [resellerContact, setResellerContact] = useState(null)
+  const [verifyStatus,    setVerifyStatus]    = useState('VERIFIED')
+  const [verifyNote,      setVerifyNote]      = useState('')
+  const [verifyLoading,   setVerifyLoading]   = useState(false)
+  const [verifyError,     setVerifyError]     = useState('')
+  const [verifySuccess,   setVerifySuccess]   = useState('')
+
   useEffect(() => { fetchOrder() }, [orderId])
 
   const fetchOrder = () => {
     setLoading(true)
-    sellerService.getOrder(orderId)
-      .then(res => setOrder(res?.data || null))
-      .catch(err => setError(err.message))
+    Promise.allSettled([
+      sellerService.getOrder(orderId),
+      sellerService.getCustomerContact(orderId),
+      sellerService.getResellerContact(orderId),
+    ])
+      .then(([orderRes, custRes, resRes]) => {
+        if (orderRes.status === 'fulfilled') {
+          setOrder(orderRes.value?.data || null)
+        } else {
+          setError(orderRes.reason?.message || 'Could not load order')
+        }
+        if (custRes.status === 'fulfilled') {
+          const contact = custRes.value?.data || null
+          setCustomerContact(contact)
+          if (contact?.verification?.status) {
+            setVerifyStatus(contact.verification.status)
+          }
+          setVerifyNote(contact?.verification?.note || '')
+        }
+        if (resRes.status === 'fulfilled') {
+          setResellerContact(resRes.value?.data || null)
+        }
+      })
       .finally(() => setLoading(false))
+  }
+
+  const handleVerificationUpdate = async e => {
+    e.preventDefault()
+    setVerifyLoading(true)
+    setVerifyError('')
+    setVerifySuccess('')
+    try {
+      const payload = { status: verifyStatus }
+      if (verifyNote.trim()) payload.note = verifyNote.trim()
+      const res = await sellerService.updateCustomerVerification(orderId, payload)
+      const updatedVerification = res?.data?.verification
+      if (updatedVerification) {
+        setCustomerContact(prev => (prev ? { ...prev, verification: updatedVerification } : prev))
+      }
+      setVerifySuccess('Customer verification updated.')
+    } catch (err) {
+      setVerifyError(err.message || 'Could not update verification')
+    } finally {
+      setVerifyLoading(false)
+    }
   }
 
   const handleStatusUpdate = async e => {
@@ -296,6 +359,110 @@ function SellerOrderDetails() {
               )}
             </div>
           </div>
+
+          {/* Customer Contact & Verification */}
+          {customerContact && (
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
+              <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-gray-100">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck size={16} className="text-[#2864F0]" />
+                  <h3 className="font-semibold text-[#101A30]">Customer Contact</h3>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${VERIFY_COLOR[customerContact.verification?.status] || 'bg-gray-100 text-gray-600'}`}>
+                  {VERIFY_LABEL[customerContact.verification?.status] || customerContact.verification?.status || 'Pending'}
+                </span>
+              </div>
+              <div className="px-5 py-4 space-y-4 text-sm">
+                <div className="space-y-1">
+                  <p className="font-semibold text-[#101A30]">{customerContact.customerName}</p>
+                  {customerContact.phone && (
+                    <a href={`tel:${customerContact.phone}`} className="inline-flex items-center gap-1.5 text-xs text-[#2864F0] hover:underline">
+                      <Phone size={12} /> {customerContact.phone}
+                    </a>
+                  )}
+                </div>
+
+                {customerContact.whatsappLink ? (
+                  <WhatsAppButton
+                    href={customerContact.whatsappLink}
+                    label="WhatsApp Customer"
+                    className="w-full"
+                  />
+                ) : (
+                  <p className="text-xs text-[#52647D]">WhatsApp number unavailable for this customer.</p>
+                )}
+
+                {customerContact.verification?.verifiedAt && (
+                  <p className="text-[11px] text-[#52647D]">
+                    Updated {new Date(customerContact.verification.verifiedAt).toLocaleString('en-IN')}
+                  </p>
+                )}
+
+                <form onSubmit={handleVerificationUpdate} className="pt-3 border-t border-gray-100 space-y-2.5">
+                  {verifyError && <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg p-2">{verifyError}</p>}
+                  {verifySuccess && <p className="text-xs text-green-700 bg-green-50 border border-green-200 rounded-lg p-2">{verifySuccess}</p>}
+                  <div>
+                    <label className="block text-xs font-semibold text-[#101A30] mb-1">Verification Status</label>
+                    <select
+                      value={verifyStatus}
+                      onChange={e => setVerifyStatus(e.target.value)}
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs bg-white outline-none focus:border-[#2864F0]"
+                    >
+                      <option value="VERIFIED">Verified</option>
+                      <option value="NOT_VERIFIED">Not Verified</option>
+                      <option value="PENDING">Pending</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#101A30] mb-1">Note (optional)</label>
+                    <textarea
+                      value={verifyNote}
+                      onChange={e => setVerifyNote(e.target.value)}
+                      rows={2}
+                      maxLength={500}
+                      placeholder="e.g. Called and confirmed order"
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#2864F0] resize-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={verifyLoading}
+                    className="w-full bg-[#2864F0] text-white py-2 rounded-xl text-xs font-semibold hover:bg-[#2878C8] disabled:opacity-60"
+                  >
+                    {verifyLoading ? 'Saving…' : 'Save Verification'}
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* Reseller Contact (shown only if this order came from a reseller) */}
+          {resellerContact?.hasReseller && (
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
+              <div className="flex items-center gap-2 px-5 py-4 border-b border-gray-100">
+                <Store size={16} className="text-purple-600" />
+                <h3 className="font-semibold text-[#101A30]">Reseller Contact</h3>
+              </div>
+              <div className="px-5 py-4 space-y-3 text-sm">
+                {resellerContact.phone ? (
+                  <>
+                    <a href={`tel:${resellerContact.phone}`} className="inline-flex items-center gap-1.5 text-xs text-[#2864F0] hover:underline">
+                      <Phone size={12} /> {resellerContact.phone}
+                    </a>
+                    {resellerContact.whatsappLink && (
+                      <WhatsAppButton
+                        href={resellerContact.whatsappLink}
+                        label="WhatsApp Reseller"
+                        className="w-full"
+                      />
+                    )}
+                  </>
+                ) : (
+                  <p className="text-xs text-[#52647D]">Reseller has not added a phone number.</p>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* NEW: Payment card (read-only, no COD collect for sellers) */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100">

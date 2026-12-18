@@ -156,3 +156,15 @@ export async function deleteBankAccount(id) {
   })
   return res?.data ?? null
 }
+
+// ── Order contacts ────────────────────────────────────────────────────────────
+
+export async function getResellerOrderCustomerContact(orderId) {
+  const res = await apiRequest(`/reseller/orders/${orderId}/customer-contact`)
+  return res?.data ?? null
+}
+
+export async function getResellerOrderSellerContacts(orderId) {
+  const res = await apiRequest(`/reseller/orders/${orderId}/seller-contact`)
+  return res?.data ?? null
+}

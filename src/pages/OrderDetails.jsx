@@ -5,6 +5,11 @@ import ResellingBadge from '../components/reseller/ResellingBadge'
 import ResellingPriceBreakdown from '../components/reseller/ResellingPriceBreakdown'
 import ResellerProfitSection from '../components/reseller/ResellerProfitSection'
 import OrderTrackingTimeline from '../components/reseller/OrderTrackingTimeline'
+import WhatsAppButton from '../components/WhatsAppButton'
+import {
+  getResellerOrderCustomerContact,
+  getResellerOrderSellerContacts,
+} from '../services/reseller/resellerService'
 import { isResellingOrder } from '../services/reseller/resellingStatus'
 import { InlineRowsSkeleton, OrderDetailsSkeleton } from '../components/Skeleton'
 
@@ -655,6 +660,10 @@ function OrderDetails() {
   const [cancelling, setCancelling] = useState(false)
   const [cancelError, setCancelError] = useState('')
 
+  // Reseller contact state (customer + seller WhatsApp links)
+  const [resellerCustomerContact, setResellerCustomerContact] = useState(null)
+  const [resellerSellerContacts, setResellerSellerContacts] = useState([])
+
   const loadOrder = () => {
     return apiRequest(`/orders/${orderId}`)
       .then((res) => setOrder(res?.data ?? null))
@@ -671,6 +680,27 @@ function OrderDetails() {
     loadOrder().finally(() => setLoading(false))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId])
+
+  const currentOrderId = order?.id
+  const currentResellerId = order?.resellerId
+
+  useEffect(() => {
+    if (!currentOrderId || !currentResellerId) return
+    let cancelled = false
+    Promise.allSettled([
+      getResellerOrderCustomerContact(currentOrderId),
+      getResellerOrderSellerContacts(currentOrderId),
+    ]).then(([custRes, sellerRes]) => {
+      if (cancelled) return
+      if (custRes.status === 'fulfilled') {
+        setResellerCustomerContact(custRes.value || null)
+      }
+      if (sellerRes.status === 'fulfilled') {
+        setResellerSellerContacts(sellerRes.value?.sellers || [])
+      }
+    })
+    return () => { cancelled = true }
+  }, [currentOrderId, currentResellerId])
 
   const handleCancel = async () => {
     const trimmed = reason.trim()
@@ -816,7 +846,53 @@ function OrderDetails() {
               {order.deliveryCity}, {order.deliveryState} - {order.deliveryPostalCode}
             </p>
             <p className="text-sm text-[#52647D]">{order.deliveryCountry}</p>
+            {isResellingOrder(order) && resellerCustomerContact?.whatsappLink && (
+              <div className="mt-4 pt-3 border-t border-gray-100">
+                <WhatsAppButton
+                  href={resellerCustomerContact.whatsappLink}
+                  label="WhatsApp Customer"
+                  size="sm"
+                  className="w-full"
+                />
+              </div>
+            )}
           </section>
+
+          {/* Reseller -> Seller contact(s) */}
+          {isResellingOrder(order) && resellerSellerContacts.length > 0 && (
+            <section className="bg-white rounded-lg shadow-sm p-5 md:p-6">
+              <h2 className="text-lg font-semibold text-[#101A30] mb-3">
+                Seller Contact
+              </h2>
+              <div className="space-y-3">
+                {resellerSellerContacts.map((s) => (
+                  <div key={s.sellerOrderId} className="border border-gray-100 rounded-lg p-3 space-y-2">
+                    <p className="font-medium text-sm text-[#101A30]">{s.shopName}</p>
+                    {s.phone ? (
+                      <>
+                        <a
+                          href={`tel:${s.phone}`}
+                          className="block text-xs text-[#2864F0] hover:underline"
+                        >
+                          {s.phone}
+                        </a>
+                        <WhatsAppButton
+                          href={s.whatsappLink}
+                          label="WhatsApp Seller"
+                          size="sm"
+                          className="w-full"
+                        />
+                      </>
+                    ) : (
+                      <p className="text-xs text-[#52647D]">
+                        Seller has not added a contact phone yet.
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* NEW: Payment card (hidden when the order has no payment) */}
           {payments.length > 0 && (
