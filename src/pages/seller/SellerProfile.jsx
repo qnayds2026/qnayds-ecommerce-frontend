@@ -10,7 +10,7 @@
  */
 import sellerService from '../../api/service/sellerService'
 import { useEffect, useState } from 'react'
-import { Store, Clock, CheckCircle, AlertCircle, XCircle, Plus } from 'lucide-react'
+import { Store, Clock, CheckCircle, AlertCircle, XCircle, Plus, Phone } from 'lucide-react'
 
 const STATUS_META = {
   PENDING:   { label: 'Pending Review', color: 'bg-yellow-100 text-yellow-700 border-yellow-200', Icon: Clock },
@@ -39,18 +39,52 @@ function SellerProfile() {
   const [createLoading, setCreateLoading] = useState(false)
   const [createError,   setCreateError]   = useState('')
 
+  /* contact phone form */
+  const [contactPhone,   setContactPhone]   = useState('')
+  const [phoneSaving,    setPhoneSaving]    = useState(false)
+  const [phoneError,     setPhoneError]     = useState('')
+  const [phoneSuccess,   setPhoneSuccess]   = useState('')
+
   useEffect(() => { fetchProfile() }, [])
 
   function fetchProfile() {
     setLoading(true)
     setError('')
     sellerService.getMyProfile()
-      .then(res => setProfile(res?.data || null))
+      .then(res => {
+        const data = res?.data || null
+        setProfile(data)
+        setContactPhone(data?.contactPhone || '')
+      })
       .catch(err => {
         if (err.status === 404) setProfile(null)
         else setError(err.message)
       })
       .finally(() => setLoading(false))
+  }
+
+  const handleSavePhone = async e => {
+    e.preventDefault()
+    const trimmed = contactPhone.trim()
+    if (!/^\+?[0-9 -]{10,15}$/.test(trimmed)) {
+      setPhoneError('Enter a valid phone number (10–15 digits, optional + or spaces)')
+      setPhoneSuccess('')
+      return
+    }
+    setPhoneSaving(true)
+    setPhoneError('')
+    setPhoneSuccess('')
+    try {
+      const res = await sellerService.updateContactPhone({ contactPhone: trimmed })
+      const updated = res?.data?.contactPhone || trimmed
+      setProfile(prev => (prev ? { ...prev, contactPhone: updated } : prev))
+      setContactPhone(updated)
+      setPhoneSuccess('Contact phone updated successfully.')
+    } catch (err) {
+      setPhoneError(err.message || 'Could not update contact phone')
+    } finally {
+      setPhoneSaving(false)
+    }
   }
 
   const handleCreate = async e => {
@@ -192,8 +226,9 @@ function SellerProfile() {
 
         {/* Details grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <InfoRow label="Shop Name"   value={profile.shopName} />
-          <InfoRow label="Status"      value={meta.label} />
+          <InfoRow label="Shop Name"     value={profile.shopName} />
+          <InfoRow label="Status"        value={meta.label} />
+          <InfoRow label="Contact Phone" value={profile.contactPhone} />
           <div className="sm:col-span-2">
             <p className="text-xs font-semibold text-[#52647D] uppercase tracking-wide mb-1">Description</p>
             {profile.description
@@ -202,6 +237,39 @@ function SellerProfile() {
             }
           </div>
         </div>
+
+        {/* Contact Phone update */}
+        <form onSubmit={handleSavePhone} className="mt-5 pt-5 border-t border-gray-100 space-y-3">
+          <div className="flex items-center gap-2">
+            <Phone size={15} className="text-[#2864F0]" />
+            <label htmlFor="seller-contact-phone" className="text-xs font-semibold text-[#101A30] uppercase tracking-wide">
+              Contact Phone (for Resellers &amp; WhatsApp)
+            </label>
+          </div>
+          {phoneError && (
+            <div className="bg-red-50 border border-red-200 text-red-600 rounded-xl p-2.5 text-xs">{phoneError}</div>
+          )}
+          {phoneSuccess && (
+            <div className="bg-green-50 border border-green-200 text-green-700 rounded-xl p-2.5 text-xs">{phoneSuccess}</div>
+          )}
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <input
+              id="seller-contact-phone"
+              type="tel"
+              value={contactPhone}
+              onChange={e => setContactPhone(e.target.value)}
+              placeholder="+91 9876543210"
+              className="flex-1 border border-gray-200 rounded-xl px-4 py-2 text-sm outline-none focus:border-[#2864F0] focus:ring-2 focus:ring-[#2864F0]/10"
+            />
+            <button
+              type="submit"
+              disabled={phoneSaving}
+              className="bg-[#2864F0] text-white px-5 py-2 rounded-xl text-sm font-semibold hover:bg-[#2878C8] disabled:opacity-60 shrink-0"
+            >
+              {phoneSaving ? 'Saving…' : 'Save Phone'}
+            </button>
+          </div>
+        </form>
 
         {/* Meta info */}
         <div className="mt-5 pt-5 border-t border-gray-100 grid grid-cols-2 md:grid-cols-3 gap-4 text-xs text-[#52647D]">
