@@ -196,6 +196,30 @@ function ReturnsSection({ order }) {
   const [loadingReturns, setLoadingReturns] = useState(true)
   const [pageError, setPageError] = useState('')
 
+  // Single return detail (GET /returns/:returnId)
+  const [detailId, setDetailId] = useState(null)
+  const [detail, setDetail] = useState(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState('')
+
+  const viewDetail = (returnId) => {
+    if (detailId === returnId) {
+      // Toggle off
+      setDetailId(null)
+      setDetail(null)
+      setDetailError('')
+      return
+    }
+    setDetailId(returnId)
+    setDetail(null)
+    setDetailError('')
+    setDetailLoading(true)
+    apiRequest(`/returns/${returnId}`)
+      .then((res) => setDetail(res?.data || null))
+      .catch((err) => setDetailError(err?.message || 'Could not load return details'))
+      .finally(() => setDetailLoading(false))
+  }
+
   // New return request form
   const [showForm, setShowForm] = useState(false)
   const [qtyByItem, setQtyByItem] = useState({}) // { orderItemId: quantity }
@@ -544,8 +568,7 @@ function ReturnsSection({ order }) {
               )}
 
               {/* Actions */}
-              <div className="flex flex-wrap gap-2 mt-3">
-                {r.status === 'APPROVED' && !r.trackingNumber && (
+              <div className="flex flex-wrap gap-2 mt-3">                {r.status === 'APPROVED' && !r.trackingNumber && (
                   <button
                     onClick={() => openAction('shipment', r.id)}
                     className="text-[#2864F0] border border-[#2864F0]/30 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-[#F0F0F8]"
@@ -634,6 +657,88 @@ function ReturnsSection({ order }) {
                   </div>
                 </div>
               )}
+
+              {/* View full return details (GET /returns/:returnId) */}
+              <div className="mt-3">
+                <button
+                  onClick={() => viewDetail(r.id)}
+                  className="text-xs text-[#52647D] underline underline-offset-2 hover:text-[#2864F0]"
+                >
+                  {detailId === r.id ? 'Hide details' : 'View full details'}
+                </button>
+
+                {detailId === r.id && (
+                  <div className="mt-3 bg-[#F8F9FC] rounded-lg p-4 text-sm">
+                    {detailLoading && (
+                      <p className="text-xs text-[#52647D]">Loading…</p>
+                    )}
+                    {detailError && (
+                      <p className="text-xs text-red-600">{detailError}</p>
+                    )}
+                    {detail && (
+                      <div className="space-y-2">
+                        {/* Items */}
+                        {detail.items && detail.items.length > 0 && (
+                          <div>
+                            <p className="font-medium text-[#101A30] mb-1">Items</p>
+                            <ul className="space-y-1">
+                              {detail.items.map((item) => (
+                                <li key={item.id} className="text-xs text-[#52647D]">
+                                  {item.productName || item.orderItemId} ×{item.quantity}
+                                  {item.unitPrice
+                                    ? ` — ${formatPrice(item.unitPrice)} each`
+                                    : ''}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {/* Refund payout info */}
+                        {detail.refundMethod && (
+                          <p className="text-xs text-[#52647D]">
+                            Refund via:{' '}
+                            <span className="font-medium text-[#101A30]">
+                              {detail.refundMethod}
+                            </span>
+                            {detail.refundMethod === 'UPI' && detail.refundUpiId && (
+                              <> — {detail.refundUpiId}</>
+                            )}
+                            {detail.refundMethod === 'BANK' && detail.refundAccountNumber && (
+                              <> — A/C {detail.refundAccountNumber}</>
+                            )}
+                          </p>
+                        )}
+
+                        {/* Admin / seller notes */}
+                        {detail.adminNote && (
+                          <p className="text-xs text-[#52647D]">
+                            Admin note: {detail.adminNote}
+                          </p>
+                        )}
+
+                        {/* Status history */}
+                        {detail.history && detail.history.length > 0 && (
+                          <div>
+                            <p className="font-medium text-[#101A30] mb-1 mt-2">History</p>
+                            <ol className="space-y-1">
+                              {detail.history.map((h) => (
+                                <li key={h.id} className="text-xs text-[#52647D]">
+                                  <span className="font-medium text-[#101A30]">
+                                    {formatStatus(h.newStatus)}
+                                  </span>{' '}
+                                  · {formatDate(h.createdAt)}
+                                  {h.note && <> · {h.note}</>}
+                                </li>
+                              ))}
+                            </ol>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           ))}
         </div>
