@@ -12,6 +12,7 @@
  */
 import sellerService from '../../api/service/sellerService'
 import WhatsAppButton from '../../components/WhatsAppButton'
+import { buildWhatsAppLink } from '../../utils/whatsapp'
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 // NEW: CreditCard icon added
@@ -335,14 +336,14 @@ function SellerOrderDetails() {
         {/* Right: address + payment + status update + history */}
         <div className="space-y-5">
 
-          {/* Delivery address */}
+          {/* Delivery address & Buyer details */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
             <div className="flex items-center gap-2 px-5 py-4 border-b border-gray-100">
               <MapPin size={16} className="text-[#2864F0]" />
-              <h3 className="font-semibold text-[#101A30]">Delivery Address</h3>
+              <h3 className="font-semibold text-[#101A30]">Customer &amp; Delivery Address</h3>
             </div>
-            {/* NEW: reads the delivery* fields of the parent order */}
-            <div className="px-5 py-4 text-sm space-y-0.5">
+            {/* NEW: reads the delivery* fields of the parent order + direct WhatsApp link */}
+            <div className="px-5 py-4 text-sm space-y-1">
               {hasAddr ? (
                 <>
                   <p className="font-semibold text-[#101A30]">{parent.deliveryName}</p>
@@ -352,7 +353,20 @@ function SellerOrderDetails() {
                     {[parent.deliveryCity, parent.deliveryState, parent.deliveryPostalCode].filter(Boolean).join(', ')}
                   </p>
                   {parent.deliveryCountry && <p className="text-[#52647D]">{parent.deliveryCountry}</p>}
-                  {parent.deliveryPhone   && <p className="text-[#52647D]">{parent.deliveryPhone}</p>}
+                  {parent.deliveryPhone && (
+                    <a href={`tel:${parent.deliveryPhone}`} className="inline-flex items-center gap-1.5 text-xs text-[#2864F0] hover:underline pt-1">
+                      <Phone size={12} /> {parent.deliveryPhone}
+                    </a>
+                  )}
+                  {(customerContact?.whatsappLink || buildWhatsAppLink(parent.deliveryPhone, `Hello ${parent.deliveryName}, this is regarding your order ${parent.orderNumber || ''}.`)) && (
+                    <div className="pt-3">
+                      <WhatsAppButton
+                        href={customerContact?.whatsappLink || buildWhatsAppLink(parent.deliveryPhone, `Hello ${parent.deliveryName}, this is regarding your order ${parent.orderNumber || ''}.`)}
+                        label="WhatsApp Customer"
+                        className="w-full"
+                      />
+                    </div>
+                  )}
                 </>
               ) : (
                 <p className="text-[#52647D]">No address info available.</p>
@@ -360,45 +374,26 @@ function SellerOrderDetails() {
             </div>
           </div>
 
-          {/* Customer Contact & Verification */}
+          {/* Customer Verification */}
           {customerContact && (
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
               <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-gray-100">
                 <div className="flex items-center gap-2">
                   <ShieldCheck size={16} className="text-[#2864F0]" />
-                  <h3 className="font-semibold text-[#101A30]">Customer Contact</h3>
+                  <h3 className="font-semibold text-[#101A30]">Customer Verification</h3>
                 </div>
                 <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${VERIFY_COLOR[customerContact.verification?.status] || 'bg-gray-100 text-gray-600'}`}>
                   {VERIFY_LABEL[customerContact.verification?.status] || customerContact.verification?.status || 'Pending'}
                 </span>
               </div>
-              <div className="px-5 py-4 space-y-4 text-sm">
-                <div className="space-y-1">
-                  <p className="font-semibold text-[#101A30]">{customerContact.customerName}</p>
-                  {customerContact.phone && (
-                    <a href={`tel:${customerContact.phone}`} className="inline-flex items-center gap-1.5 text-xs text-[#2864F0] hover:underline">
-                      <Phone size={12} /> {customerContact.phone}
-                    </a>
-                  )}
-                </div>
-
-                {customerContact.whatsappLink ? (
-                  <WhatsAppButton
-                    href={customerContact.whatsappLink}
-                    label="WhatsApp Customer"
-                    className="w-full"
-                  />
-                ) : (
-                  <p className="text-xs text-[#52647D]">WhatsApp number unavailable for this customer.</p>
-                )}
-
+              <div className="px-5 py-4 space-y-3 text-sm">
                 {customerContact.verification?.verifiedAt && (
                   <p className="text-[11px] text-[#52647D]">
                     Updated {new Date(customerContact.verification.verifiedAt).toLocaleString('en-IN')}
                   </p>
                 )}
 
-                <form onSubmit={handleVerificationUpdate} className="pt-3 border-t border-gray-100 space-y-2.5">
+                <form onSubmit={handleVerificationUpdate} className="space-y-2.5">
                   {verifyError && <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg p-2">{verifyError}</p>}
                   {verifySuccess && <p className="text-xs text-green-700 bg-green-50 border border-green-200 rounded-lg p-2">{verifySuccess}</p>}
                   <div>
