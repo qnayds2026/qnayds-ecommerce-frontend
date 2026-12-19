@@ -7,7 +7,7 @@
 import sellerService from '../../api/service/sellerService'
 import WhatsAppButton from '../../components/WhatsAppButton'
 import CallButton from '../../components/CallButton'
-import { buildWhatsAppLink, buildCallLink } from '../../utils/whatsapp'
+import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../../utils/whatsapp'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ShoppingBag, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -95,7 +95,11 @@ function SellerOrders() {
                   const buyerPhone = o.order?.deliveryPhone
                   const whatsappHref = buildWhatsAppLink(
                     buyerPhone,
-                    `Hello ${buyerName || 'Customer'}, this is regarding your order ${o.order?.orderNumber || ''}.`
+                    buildOrderWhatsAppMessage({
+                      greeting: buyerName ? `Hello ${buyerName},` : 'Hello,',
+                      orderNumber: o.order?.orderNumber,
+                      items: o.items,
+                    })
                   )
                   const callHref = buildCallLink(buyerPhone)
                   return (

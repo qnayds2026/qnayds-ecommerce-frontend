@@ -13,7 +13,7 @@
 import sellerService from '../../api/service/sellerService'
 import WhatsAppButton from '../../components/WhatsAppButton'
 import CallButton from '../../components/CallButton'
-import { buildWhatsAppLink, buildCallLink } from '../../utils/whatsapp'
+import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../../utils/whatsapp'
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 // NEW: CreditCard icon added
@@ -364,7 +364,11 @@ function SellerOrderDetails() {
                       customerContact?.whatsappLink ||
                       buildWhatsAppLink(
                         parent.deliveryPhone,
-                        `Hello ${parent.deliveryName}, this is regarding your order ${parent.orderNumber || ''}.`
+                        buildOrderWhatsAppMessage({
+                          greeting: parent.deliveryName ? `Hello ${parent.deliveryName},` : 'Hello,',
+                          orderNumber: parent.orderNumber,
+                          items: order.items,
+                        })
                       )
                     const custCallHref =
                       customerContact?.callLink ||
