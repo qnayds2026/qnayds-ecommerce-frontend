@@ -9,6 +9,9 @@ import {
   XCircle,
   Package,
   RefreshCw,
+  DollarSign,
+  BadgeCheck,
+  AlertTriangle,
 } from 'lucide-react'
 
 const PAGE_SIZE = 10
@@ -77,6 +80,7 @@ function AdminReturns() {
 
   const [modal, setModal] = useState(null)
   const [note, setNote] = useState('')
+  const [utr, setUtr] = useState('')
   const [actionLoading, setActionLoading] = useState(false)
   const [actionError, setActionError] = useState('')
 
@@ -137,6 +141,7 @@ function AdminReturns() {
   const openModal = (type, returnItem) => {
     setModal({ type, returnItem })
     setNote('')
+    setUtr('')
     setActionError('')
   }
 
@@ -146,6 +151,7 @@ function AdminReturns() {
 
     setModal(null)
     setNote('')
+    setUtr('')
     setActionError('')
   }
 
@@ -174,11 +180,23 @@ function AdminReturns() {
       return
     }
 
+    if (modal.type === 'refund_fail' && !note.trim()) {
+      setActionError('A failure reason is required.')
+      return
+    }
+
+    if (modal.type === 'refund_confirm') {
+      if (!utr.trim() || !/^[A-Za-z0-9]{6,30}$/.test(utr.trim())) {
+        setActionError('Enter a valid UTR number (6–30 letters/digits).')
+        return
+      }
+    }
+
     const returnId = modal.returnItem.id
 
-    const body = note.trim()
-      ? { note: note.trim() }
-      : {}
+    const body = {}
+    if (note.trim()) body.note = note.trim()
+    if (modal.type === 'refund_confirm') body.utr = utr.trim().toUpperCase()
 
     const endpoints = {
       approve: {
@@ -186,17 +204,30 @@ function AdminReturns() {
         method: 'PATCH',
         message: 'Return approved successfully.',
       },
-
       reject: {
         path: `/admin/returns/${returnId}/reject`,
         method: 'PATCH',
         message: 'Return rejected successfully.',
       },
-
       received: {
         path: `/admin/returns/${returnId}/received`,
         method: 'PATCH',
         message: 'Returned item marked as received.',
+      },
+      refund: {
+        path: `/admin/returns/${returnId}/refund`,
+        method: 'POST',
+        message: 'Refund initiated successfully.',
+      },
+      refund_confirm: {
+        path: `/admin/returns/${returnId}/refund/confirm`,
+        method: 'PATCH',
+        message: 'COD refund confirmed and marked as paid.',
+      },
+      refund_fail: {
+        path: `/admin/returns/${returnId}/refund/fail`,
+        method: 'PATCH',
+        message: 'COD refund marked as failed.',
       },
     }
 
@@ -217,6 +248,7 @@ function AdminReturns() {
 
       setModal(null)
       setNote('')
+      setUtr('')
 
       setSuccessMessage(action.message)
 
@@ -493,14 +525,34 @@ function AdminReturns() {
                         </button>
                       )}
 
-                      {/* Refund temporarily unavailable */}
+                      {/* Refund actions */}
                       {item.status === 'ITEM_RECEIVED' && (
-                        <span
-                          title="Payment method is not available in the current admin returns API response."
-                          className="text-xs text-orange-600 whitespace-nowrap"
+                        <button
+                          onClick={() => openModal('refund', item)}
+                          className="flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 whitespace-nowrap"
                         >
-                          Refund unavailable
-                        </span>
+                          <DollarSign size={14} />
+                          Initiate Refund
+                        </button>
+                      )}
+
+                      {item.status === 'REFUND_INITIATED' && (
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => openModal('refund_confirm', item)}
+                            className="flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-medium text-green-700 bg-green-50 hover:bg-green-100 whitespace-nowrap"
+                          >
+                            <BadgeCheck size={14} />
+                            Confirm Paid
+                          </button>
+                          <button
+                            onClick={() => openModal('refund_fail', item)}
+                            className="flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 whitespace-nowrap"
+                          >
+                            <AlertTriangle size={14} />
+                            Mark Failed
+                          </button>
+                        </div>
                       )}
 
                       {/* No action */}
@@ -508,12 +560,12 @@ function AdminReturns() {
                         'REQUESTED',
                         'APPROVED',
                         'ITEM_RECEIVED',
+                        'REFUND_INITIATED',
                       ].includes(item.status) && (
                         <span className="text-xs text-gray-400">
                           No action
                         </span>
                       )}
-
                     </div>
 
                   </td>
@@ -591,6 +643,15 @@ function AdminReturns() {
               {modal.type === 'reject' &&
                 'Reject Return'}
 
+              {modal.type === 'refund' &&
+                'Initiate Refund'}
+
+              {modal.type === 'refund_confirm' &&
+                'Confirm COD Refund'}
+
+              {modal.type === 'refund_fail' &&
+                'Mark COD Refund as Failed'}
+
             </h3>
 
             <p className="text-sm text-[#52647D] mb-4">
@@ -620,6 +681,34 @@ function AdminReturns() {
               </p>
             )}
 
+            {/* Refund Message */}
+            {modal.type === 'refund' && (
+              <p className="text-sm text-[#52647D] mb-4">
+                Initiate a refund of{' '}
+                <span className="font-semibold text-[#101A30]">
+                  {formatAmount(modal.returnItem.refundAmount)}
+                </span>{' '}
+                to the customer.{' '}
+                {modal.returnItem.paymentMethod === 'COD'
+                  ? 'This is a COD order — you will need to pay manually and confirm the UTR.'
+                  : 'The refund will be processed via the payment gateway.'}
+              </p>
+            )}
+
+            {/* Refund Confirm Message */}
+            {modal.type === 'refund_confirm' && (
+              <p className="text-sm text-[#52647D] mb-4">
+                Enter the UTR / bank reference number after you have paid the customer manually.
+              </p>
+            )}
+
+            {/* Refund Fail Message */}
+            {modal.type === 'refund_fail' && (
+              <p className="text-sm text-[#52647D] mb-4">
+                Mark the manual COD refund as failed and explain why (e.g. wrong UPI ID, closed account).
+              </p>
+            )}
+
             {/* Action Error */}
             {actionError && (
               <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -627,29 +716,67 @@ function AdminReturns() {
               </div>
             )}
 
-            {/* Note */}
-            <label className="block text-sm font-semibold text-[#101A30] mb-2">
-              Note {modal.type === 'reject'
-                ? '(required)'
-                : '(optional)'}
-            </label>
+            {/* UTR input for refund_confirm */}
+            {modal.type === 'refund_confirm' && (
+              <div className="mb-4">
+                <label className="block text-sm font-semibold text-[#101A30] mb-2">
+                  UTR / Reference Number <span className="text-red-500">*</span>
+                </label>
+                <input
+                  value={utr}
+                  onChange={(e) => setUtr(e.target.value)}
+                  maxLength={30}
+                  placeholder="e.g. 428101550687"
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#2864F0] font-mono tracking-wider"
+                />
+              </div>
+            )}
 
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              rows={3}
-              maxLength={500}
-              placeholder={
-                modal.type === 'reject'
-                  ? 'Enter rejection reason...'
-                  : 'Add a note (optional)...'
-              }
-              className="w-full resize-none rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#2864F0]"
-            />
-
-            <p className="text-xs text-right text-[#52647D] mt-1 mb-5">
-              {note.length}/500
-            </p>
+            {/* Note textarea — hidden for refund (online) only */}
+            {modal.type !== 'refund' || modal.returnItem.paymentMethod === 'COD' ? (
+              <div>
+                <label className="block text-sm font-semibold text-[#101A30] mb-2">
+                  Note{' '}
+                  {modal.type === 'reject' || modal.type === 'refund_fail'
+                    ? '(required)'
+                    : '(optional)'}
+                </label>
+                <textarea
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  rows={3}
+                  maxLength={500}
+                  placeholder={
+                    modal.type === 'reject'
+                      ? 'Enter rejection reason...'
+                      : modal.type === 'refund_fail'
+                      ? 'Enter failure reason...'
+                      : 'Add a note (optional)...'
+                  }
+                  className="w-full resize-none rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#2864F0]"
+                />
+                <p className="text-xs text-right text-[#52647D] mt-1 mb-5">
+                  {note.length}/500
+                </p>
+              </div>
+            ) : (
+              <div>
+                <label className="block text-sm font-semibold text-[#101A30] mb-2">
+                  Note (optional)
+                </label>
+                <textarea
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  rows={2}
+                  maxLength={500}
+                  placeholder="Add an internal note (optional)..."
+                  className="w-full resize-none rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#2864F0]"
+                />
+                <p className="text-xs text-right text-[#52647D] mt-1 mb-5">
+                  {note.length}/500
+                </p>
+              </div>
+            )}
 
             {/* Modal Buttons */}
             <div className="flex gap-3">
@@ -657,10 +784,22 @@ function AdminReturns() {
               <button
                 onClick={handleAction}
                 disabled={actionLoading}
-                className="flex-1 rounded-lg bg-[#2864F0] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#2878C8] disabled:opacity-50"
+                className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 ${
+                  modal.type === 'reject' || modal.type === 'refund_fail'
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : modal.type === 'refund' || modal.type === 'refund_confirm'
+                    ? 'bg-indigo-600 hover:bg-indigo-700'
+                    : 'bg-[#2864F0] hover:bg-[#2878C8]'
+                }`}
               >
                 {actionLoading
                   ? 'Processing...'
+                  : modal.type === 'refund'
+                  ? 'Initiate Refund'
+                  : modal.type === 'refund_confirm'
+                  ? 'Confirm Payment'
+                  : modal.type === 'refund_fail'
+                  ? 'Mark as Failed'
                   : 'Confirm'}
               </button>
 

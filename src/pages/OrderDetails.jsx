@@ -201,6 +201,30 @@ function ReturnsSection({ order }) {
   const [loadingReturns, setLoadingReturns] = useState(true)
   const [pageError, setPageError] = useState('')
 
+  // Single return detail (GET /returns/:returnId)
+  const [detailId, setDetailId] = useState(null)
+  const [detail, setDetail] = useState(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState('')
+
+  const viewDetail = (returnId) => {
+    if (detailId === returnId) {
+      // Toggle off
+      setDetailId(null)
+      setDetail(null)
+      setDetailError('')
+      return
+    }
+    setDetailId(returnId)
+    setDetail(null)
+    setDetailError('')
+    setDetailLoading(true)
+    apiRequest(`/returns/${returnId}`)
+      .then((res) => setDetail(res?.data || null))
+      .catch((err) => setDetailError(err?.message || 'Could not load return details'))
+      .finally(() => setDetailLoading(false))
+  }
+
   // New return request form
   const [showForm, setShowForm] = useState(false)
   const [qtyByItem, setQtyByItem] = useState({}) // { orderItemId: quantity }
@@ -208,6 +232,13 @@ function ReturnsSection({ order }) {
   const [note, setNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
+
+  // COD refund payout fields
+  const [refundMethod, setRefundMethod] = useState('UPI') // 'UPI' | 'BANK'
+  const [refundUpiId, setRefundUpiId] = useState('')
+  const [refundAccountName, setRefundAccountName] = useState('')
+  const [refundAccountNumber, setRefundAccountNumber] = useState('')
+  const [refundIfsc, setRefundIfsc] = useState('')
 
   // Action on an existing return: cancel / shipment / escalate
   const [action, setAction] = useState(null) // { type, id }
@@ -286,6 +317,31 @@ function ReturnsSection({ order }) {
       setFormError('Please describe the reason in the note')
       return
     }
+
+    const isCod = (order.payments || []).some((p) => p.method === 'COD')
+
+    if (isCod) {
+      if (refundMethod === 'UPI') {
+        if (!refundUpiId.trim() || !/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(refundUpiId.trim())) {
+          setFormError('Enter a valid UPI ID (e.g. name@upi)')
+          return
+        }
+      } else {
+        if (!refundAccountName.trim() || refundAccountName.trim().length < 2) {
+          setFormError('Enter the account holder name')
+          return
+        }
+        if (!refundAccountNumber.trim() || !/^\d{9,18}$/.test(refundAccountNumber.trim())) {
+          setFormError('Enter a valid account number (9–18 digits)')
+          return
+        }
+        if (!refundIfsc.trim() || !/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/.test(refundIfsc.trim())) {
+          setFormError('Enter a valid IFSC code (e.g. SBIN0001234)')
+          return
+        }
+      }
+    }
+
     setSubmitting(true)
     setFormError('')
     try {
@@ -295,11 +351,28 @@ function ReturnsSection({ order }) {
         items: selectedItems.map((i) => ({ orderItemId: i.id, quantity: qtyByItem[i.id] })),
       }
       if (note.trim()) body.customerNote = note.trim()
+
+      if (isCod) {
+        body.refundMethod = refundMethod
+        if (refundMethod === 'UPI') {
+          body.refundUpiId = refundUpiId.trim()
+        } else {
+          body.refundAccountName = refundAccountName.trim()
+          body.refundAccountNumber = refundAccountNumber.trim()
+          body.refundIfsc = refundIfsc.trim().toUpperCase()
+        }
+      }
+
       await apiRequest('/returns', { method: 'POST', body: JSON.stringify(body) })
       setShowForm(false)
       setQtyByItem({})
       setNote('')
       setReason('DEFECTIVE')
+      setRefundUpiId('')
+      setRefundAccountName('')
+      setRefundAccountNumber('')
+      setRefundIfsc('')
+      setRefundMethod('UPI')
       await loadReturns()
     } catch (err) {
       setFormError(err?.message || 'Could not submit the return request')
@@ -476,6 +549,76 @@ function ReturnsSection({ order }) {
             </p>
           )}
 
+          {/* COD payout details */}
+          {(order.payments || []).some((p) => p.method === 'COD') && (
+            <div className="space-y-3 border border-orange-100 rounded-lg bg-orange-50 p-4">
+              <p className="text-sm font-medium text-[#101A30]">
+                Refund payout details{' '}
+                <span className="text-xs font-normal text-[#52647D]">
+                  (required for Cash on Delivery orders)
+                </span>
+              </p>
+
+              {/* Method toggle */}
+              <div className="flex gap-3">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="radio"
+                    name="refundMethod"
+                    value="UPI"
+                    checked={refundMethod === 'UPI'}
+                    onChange={() => setRefundMethod('UPI')}
+                  />
+                  UPI
+                </label>
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="radio"
+                    name="refundMethod"
+                    value="BANK"
+                    checked={refundMethod === 'BANK'}
+                    onChange={() => setRefundMethod('BANK')}
+                  />
+                  Bank Transfer
+                </label>
+              </div>
+
+              {refundMethod === 'UPI' ? (
+                <input
+                  value={refundUpiId}
+                  onChange={(e) => setRefundUpiId(e.target.value)}
+                  maxLength={256}
+                  placeholder="UPI ID (e.g. name@upi)"
+                  className={inputCls}
+                />
+              ) : (
+                <>
+                  <input
+                    value={refundAccountName}
+                    onChange={(e) => setRefundAccountName(e.target.value)}
+                    maxLength={100}
+                    placeholder="Account holder name"
+                    className={inputCls}
+                  />
+                  <input
+                    value={refundAccountNumber}
+                    onChange={(e) => setRefundAccountNumber(e.target.value)}
+                    maxLength={18}
+                    placeholder="Account number"
+                    className={inputCls}
+                  />
+                  <input
+                    value={refundIfsc}
+                    onChange={(e) => setRefundIfsc(e.target.value.toUpperCase())}
+                    maxLength={11}
+                    placeholder="IFSC code (e.g. SBIN0001234)"
+                    className={`${inputCls} uppercase tracking-widest`}
+                  />
+                </>
+              )}
+            </div>
+          )}
+
           {formError && <p className="text-sm text-red-600">{formError}</p>}
 
           <div className="flex gap-3">
@@ -491,6 +634,11 @@ function ReturnsSection({ order }) {
                 setShowForm(false)
                 setFormError('')
                 setQtyByItem({})
+                setRefundUpiId('')
+                setRefundAccountName('')
+                setRefundAccountNumber('')
+                setRefundIfsc('')
+                setRefundMethod('UPI')
               }}
               className="px-5 py-2.5 rounded-lg text-sm font-medium text-[#52647D] border border-gray-200"
             >
@@ -549,8 +697,7 @@ function ReturnsSection({ order }) {
               )}
 
               {/* Actions */}
-              <div className="flex flex-wrap gap-2 mt-3">
-                {r.status === 'APPROVED' && !r.trackingNumber && (
+              <div className="flex flex-wrap gap-2 mt-3">                {r.status === 'APPROVED' && !r.trackingNumber && (
                   <button
                     onClick={() => openAction('shipment', r.id)}
                     className="text-[#2864F0] border border-[#2864F0]/30 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-[#F0F0F8]"
@@ -639,6 +786,88 @@ function ReturnsSection({ order }) {
                   </div>
                 </div>
               )}
+
+              {/* View full return details (GET /returns/:returnId) */}
+              <div className="mt-3">
+                <button
+                  onClick={() => viewDetail(r.id)}
+                  className="text-xs text-[#52647D] underline underline-offset-2 hover:text-[#2864F0]"
+                >
+                  {detailId === r.id ? 'Hide details' : 'View full details'}
+                </button>
+
+                {detailId === r.id && (
+                  <div className="mt-3 bg-[#F8F9FC] rounded-lg p-4 text-sm">
+                    {detailLoading && (
+                      <p className="text-xs text-[#52647D]">Loading…</p>
+                    )}
+                    {detailError && (
+                      <p className="text-xs text-red-600">{detailError}</p>
+                    )}
+                    {detail && (
+                      <div className="space-y-2">
+                        {/* Items */}
+                        {detail.items && detail.items.length > 0 && (
+                          <div>
+                            <p className="font-medium text-[#101A30] mb-1">Items</p>
+                            <ul className="space-y-1">
+                              {detail.items.map((item) => (
+                                <li key={item.id} className="text-xs text-[#52647D]">
+                                  {item.productName || item.orderItemId} ×{item.quantity}
+                                  {item.unitPrice
+                                    ? ` — ${formatPrice(item.unitPrice)} each`
+                                    : ''}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {/* Refund payout info */}
+                        {detail.refundMethod && (
+                          <p className="text-xs text-[#52647D]">
+                            Refund via:{' '}
+                            <span className="font-medium text-[#101A30]">
+                              {detail.refundMethod}
+                            </span>
+                            {detail.refundMethod === 'UPI' && detail.refundUpiId && (
+                              <> — {detail.refundUpiId}</>
+                            )}
+                            {detail.refundMethod === 'BANK' && detail.refundAccountNumber && (
+                              <> — A/C {detail.refundAccountNumber}</>
+                            )}
+                          </p>
+                        )}
+
+                        {/* Admin / seller notes */}
+                        {detail.adminNote && (
+                          <p className="text-xs text-[#52647D]">
+                            Admin note: {detail.adminNote}
+                          </p>
+                        )}
+
+                        {/* Status history */}
+                        {detail.history && detail.history.length > 0 && (
+                          <div>
+                            <p className="font-medium text-[#101A30] mb-1 mt-2">History</p>
+                            <ol className="space-y-1">
+                              {detail.history.map((h) => (
+                                <li key={h.id} className="text-xs text-[#52647D]">
+                                  <span className="font-medium text-[#101A30]">
+                                    {formatStatus(h.newStatus)}
+                                  </span>{' '}
+                                  · {formatDate(h.createdAt)}
+                                  {h.note && <> · {h.note}</>}
+                                </li>
+                              ))}
+                            </ol>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           ))}
         </div>
