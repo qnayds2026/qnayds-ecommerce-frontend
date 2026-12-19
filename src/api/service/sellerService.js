@@ -14,6 +14,9 @@ const sellerService = {
   createProfile: (payload) =>
     sellerAxiosInstance.post(SELLER_ENDPOINTS.CREATE_PROFILE, payload),
 
+  updateContactPhone: (payload) =>
+    sellerAxiosInstance.patch(SELLER_ENDPOINTS.UPDATE_CONTACT_PHONE, payload),
+
   // PRODUCTS
   listMyProducts: () =>
     sellerAxiosInstance.get(SELLER_ENDPOINTS.MY_PRODUCTS),
@@ -67,6 +70,15 @@ const sellerService = {
 
   createOrderShipment: (orderId, payload) =>
     sellerAxiosInstance.post(SELLER_ENDPOINTS.CREATE_ORDER_SHIPMENT(orderId), payload),
+
+  getCustomerContact: (orderId) =>
+    sellerAxiosInstance.get(SELLER_ENDPOINTS.ORDER_CUSTOMER_CONTACT(orderId)),
+
+  updateCustomerVerification: (orderId, payload) =>
+    sellerAxiosInstance.patch(SELLER_ENDPOINTS.UPDATE_CUSTOMER_VERIFICATION(orderId), payload),
+
+  getResellerContact: (orderId) =>
+    sellerAxiosInstance.get(SELLER_ENDPOINTS.ORDER_RESELLER_CONTACT(orderId)),
 
   // SHIPMENTS
   listShipments: () =>

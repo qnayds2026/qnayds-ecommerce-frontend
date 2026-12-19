@@ -5,6 +5,8 @@
  *   → { success, data: { orders: SellerOrder[], pagination: { page, limit, total, totalPages } } }
  */
 import sellerService from '../../api/service/sellerService'
+import WhatsAppButton from '../../components/WhatsAppButton'
+import { buildWhatsAppLink } from '../../utils/whatsapp'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ShoppingBag, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -78,9 +80,9 @@ function SellerOrders() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-100 bg-gray-50">
-                  {/* NEW: Payment column added before Status */}
-                  {['Order ID','Date','Items','Amount','Payment','Status','Action'].map((h, i) => (
-                    <th key={h} className={`px-5 py-3 text-xs font-semibold text-[#52647D] uppercase tracking-wide ${i===6?'text-right':'text-left'}`}>{h}</th>
+                  {/* NEW: Customer & WhatsApp column added */}
+                  {['Order ID','Date','Customer','Items','Amount','Payment','Status','Action'].map((h, i) => (
+                    <th key={h} className={`px-5 py-3 text-xs font-semibold text-[#52647D] uppercase tracking-wide ${i===7?'text-right':'text-left'}`}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -88,11 +90,41 @@ function SellerOrders() {
                 {orders.map(o => {
                   // NEW: payment of the parent order (undefined for old orders)
                   const payment = o.order?.payments?.[0]
+                  const buyerName = o.order?.deliveryName
+                  const buyerPhone = o.order?.deliveryPhone
+                  const whatsappHref = buildWhatsAppLink(
+                    buyerPhone,
+                    `Hello ${buyerName || 'Customer'}, this is regarding your order ${o.order?.orderNumber || ''}.`
+                  )
                   return (
                     <tr key={o.id} className="hover:bg-[#F0F0F8] transition-colors">
-                      <td className="px-5 py-3 font-mono text-xs text-[#101A30]">#{o.id.slice(-8).toUpperCase()}</td>
+                      <td className="px-5 py-3 font-mono text-xs text-[#101A30]">
+                        <div>#{o.id.slice(-8).toUpperCase()}</div>
+                        {o.order?.resellerId && (
+                          <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 font-sans text-[10px] font-semibold">
+                            Reseller
+                          </span>
+                        )}
+                      </td>
                       <td className="px-5 py-3 text-xs text-[#52647D] whitespace-nowrap">
                         {new Date(o.createdAt).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' })}
+                      </td>
+                      <td className="px-5 py-3">
+                        {buyerName ? (
+                          <div className="space-y-1">
+                            <p className="text-xs font-medium text-[#101A30]">{buyerName}</p>
+                            {buyerPhone && <p className="text-[11px] text-[#52647D]">{buyerPhone}</p>}
+                            {whatsappHref && (
+                              <WhatsAppButton
+                                href={whatsappHref}
+                                label="WhatsApp"
+                                size="sm"
+                              />
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[#52647D]">—</span>
+                        )}
                       </td>
                       <td className="px-5 py-3 text-[#52647D]">{o.items?.length ?? '—'}</td>
                       <td className="px-5 py-3 font-semibold text-[#101A30]">{fmt(o.totalAmount)}</td>
