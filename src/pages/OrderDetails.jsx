@@ -6,6 +6,8 @@ import ResellingPriceBreakdown from '../components/reseller/ResellingPriceBreakd
 import ResellerProfitSection from '../components/reseller/ResellerProfitSection'
 import OrderTrackingTimeline from '../components/reseller/OrderTrackingTimeline'
 import WhatsAppButton from '../components/WhatsAppButton'
+import CallButton from '../components/CallButton'
+import { buildCallLink } from '../utils/whatsapp'
 import {
   getResellerOrderCustomerContact,
   getResellerOrderSellerContacts,
@@ -1075,16 +1077,35 @@ function OrderDetails() {
               {order.deliveryCity}, {order.deliveryState} - {order.deliveryPostalCode}
             </p>
             <p className="text-sm text-[#52647D]">{order.deliveryCountry}</p>
-            {isResellingOrder(order) && resellerCustomerContact?.whatsappLink && (
-              <div className="mt-4 pt-3 border-t border-gray-100">
-                <WhatsAppButton
-                  href={resellerCustomerContact.whatsappLink}
-                  label="WhatsApp Customer"
-                  size="sm"
-                  className="w-full"
-                />
-              </div>
-            )}
+            {(() => {
+              if (!isResellingOrder(order)) return null
+              const custWaHref = resellerCustomerContact?.whatsappLink
+              const custCallHref =
+                resellerCustomerContact?.callLink ||
+                buildCallLink(resellerCustomerContact?.phone || order.deliveryPhone)
+              if (!custWaHref && !custCallHref) return null
+              return (
+                <div className="mt-4 pt-3 border-t border-gray-100 flex items-center gap-2">
+                  {custWaHref && (
+                    <WhatsAppButton
+                      href={custWaHref}
+                      label="WhatsApp"
+                      size="sm"
+                      className="flex-1 whitespace-nowrap"
+                    />
+                  )}
+                  {custCallHref && (
+                    <CallButton
+                      href={custCallHref}
+                      label="Call"
+                      size="sm"
+                      title="Call Customer"
+                      className="flex-1 whitespace-nowrap"
+                    />
+                  )}
+                </div>
+              )
+            })()}
           </section>
 
           {/* Reseller -> Seller contact(s) */}
@@ -1105,12 +1126,31 @@ function OrderDetails() {
                         >
                           {s.phone}
                         </a>
-                        <WhatsAppButton
-                          href={s.whatsappLink}
-                          label="WhatsApp Seller"
-                          size="sm"
-                          className="w-full"
-                        />
+                        {(() => {
+                          const sellerCallHref = s.callLink || buildCallLink(s.phone)
+                          if (!s.whatsappLink && !sellerCallHref) return null
+                          return (
+                            <div className="flex items-center gap-2">
+                              {s.whatsappLink && (
+                                <WhatsAppButton
+                                  href={s.whatsappLink}
+                                  label="WhatsApp"
+                                  size="sm"
+                                  className="flex-1 whitespace-nowrap"
+                                />
+                              )}
+                              {sellerCallHref && (
+                                <CallButton
+                                  href={sellerCallHref}
+                                  label="Call"
+                                  size="sm"
+                                  title={`Call ${s.shopName || 'Seller'}`}
+                                  className="flex-1 whitespace-nowrap"
+                                />
+                              )}
+                            </div>
+                          )
+                        })()}
                       </>
                     ) : (
                       <p className="text-xs text-[#52647D]">

@@ -12,7 +12,8 @@
  */
 import sellerService from '../../api/service/sellerService'
 import WhatsAppButton from '../../components/WhatsAppButton'
-import { buildWhatsAppLink } from '../../utils/whatsapp'
+import CallButton from '../../components/CallButton'
+import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../../utils/whatsapp'
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 // NEW: CreditCard icon added
@@ -358,15 +359,43 @@ function SellerOrderDetails() {
                       <Phone size={12} /> {parent.deliveryPhone}
                     </a>
                   )}
-                  {(customerContact?.whatsappLink || buildWhatsAppLink(parent.deliveryPhone, `Hello ${parent.deliveryName}, this is regarding your order ${parent.orderNumber || ''}.`)) && (
-                    <div className="pt-3">
-                      <WhatsAppButton
-                        href={customerContact?.whatsappLink || buildWhatsAppLink(parent.deliveryPhone, `Hello ${parent.deliveryName}, this is regarding your order ${parent.orderNumber || ''}.`)}
-                        label="WhatsApp Customer"
-                        className="w-full"
-                      />
-                    </div>
-                  )}
+                  {(() => {
+                    const custWaHref =
+                      customerContact?.whatsappLink ||
+                      buildWhatsAppLink(
+                        parent.deliveryPhone,
+                        buildOrderWhatsAppMessage({
+                          greeting: parent.deliveryName ? `Hello ${parent.deliveryName},` : 'Hello,',
+                          orderNumber: parent.orderNumber,
+                          items: order.items,
+                        })
+                      )
+                    const custCallHref =
+                      customerContact?.callLink ||
+                      buildCallLink(customerContact?.phone || parent.deliveryPhone)
+                    if (!custWaHref && !custCallHref) return null
+                    return (
+                      <div className="pt-3 flex items-center gap-2">
+                        {custWaHref && (
+                          <WhatsAppButton
+                            href={custWaHref}
+                            label="WhatsApp"
+                            size="sm"
+                            className="flex-1 whitespace-nowrap"
+                          />
+                        )}
+                        {custCallHref && (
+                          <CallButton
+                            href={custCallHref}
+                            label="Call"
+                            size="sm"
+                            title="Call Customer"
+                            className="flex-1 whitespace-nowrap"
+                          />
+                        )}
+                      </div>
+                    )
+                  })()}
                 </>
               ) : (
                 <p className="text-[#52647D]">No address info available.</p>
@@ -444,13 +473,32 @@ function SellerOrderDetails() {
                     <a href={`tel:${resellerContact.phone}`} className="inline-flex items-center gap-1.5 text-xs text-[#2864F0] hover:underline">
                       <Phone size={12} /> {resellerContact.phone}
                     </a>
-                    {resellerContact.whatsappLink && (
-                      <WhatsAppButton
-                        href={resellerContact.whatsappLink}
-                        label="WhatsApp Reseller"
-                        className="w-full"
-                      />
-                    )}
+                    {(() => {
+                      const resCallHref =
+                        resellerContact.callLink || buildCallLink(resellerContact.phone)
+                      if (!resellerContact.whatsappLink && !resCallHref) return null
+                      return (
+                        <div className="flex items-center gap-2">
+                          {resellerContact.whatsappLink && (
+                            <WhatsAppButton
+                              href={resellerContact.whatsappLink}
+                              label="WhatsApp"
+                              size="sm"
+                              className="flex-1 whitespace-nowrap"
+                            />
+                          )}
+                          {resCallHref && (
+                            <CallButton
+                              href={resCallHref}
+                              label="Call"
+                              size="sm"
+                              title="Call Reseller"
+                              className="flex-1 whitespace-nowrap"
+                            />
+                          )}
+                        </div>
+                      )
+                    })()}
                   </>
                 ) : (
                   <p className="text-xs text-[#52647D]">Reseller has not added a phone number.</p>

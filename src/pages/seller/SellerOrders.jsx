@@ -6,7 +6,8 @@
  */
 import sellerService from '../../api/service/sellerService'
 import WhatsAppButton from '../../components/WhatsAppButton'
-import { buildWhatsAppLink } from '../../utils/whatsapp'
+import CallButton from '../../components/CallButton'
+import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../../utils/whatsapp'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ShoppingBag, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -94,8 +95,13 @@ function SellerOrders() {
                   const buyerPhone = o.order?.deliveryPhone
                   const whatsappHref = buildWhatsAppLink(
                     buyerPhone,
-                    `Hello ${buyerName || 'Customer'}, this is regarding your order ${o.order?.orderNumber || ''}.`
+                    buildOrderWhatsAppMessage({
+                      greeting: buyerName ? `Hello ${buyerName},` : 'Hello,',
+                      orderNumber: o.order?.orderNumber,
+                      items: o.items,
+                    })
                   )
+                  const callHref = buildCallLink(buyerPhone)
                   return (
                     <tr key={o.id} className="hover:bg-[#F0F0F8] transition-colors">
                       <td className="px-5 py-3 font-mono text-xs text-[#101A30]">
@@ -114,12 +120,24 @@ function SellerOrders() {
                           <div className="space-y-1">
                             <p className="text-xs font-medium text-[#101A30]">{buyerName}</p>
                             {buyerPhone && <p className="text-[11px] text-[#52647D]">{buyerPhone}</p>}
-                            {whatsappHref && (
-                              <WhatsAppButton
-                                href={whatsappHref}
-                                label="WhatsApp"
-                                size="sm"
-                              />
+                            {(whatsappHref || callHref) && (
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {whatsappHref && (
+                                  <WhatsAppButton
+                                    href={whatsappHref}
+                                    label="WhatsApp"
+                                    size="sm"
+                                  />
+                                )}
+                                {callHref && (
+                                  <CallButton
+                                    href={callHref}
+                                    label="Call"
+                                    size="sm"
+                                    title={`Call ${buyerName}`}
+                                  />
+                                )}
+                              </div>
                             )}
                           </div>
                         ) : (
