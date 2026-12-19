@@ -536,7 +536,7 @@ function AdminReturns() {
                         </button>
                       )}
 
-                      {item.status === 'REFUND_INITIATED' && item.paymentMethod === 'COD' && (
+                      {item.status === 'REFUND_INITIATED' && (
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => openModal('refund_confirm', item)}
@@ -566,7 +566,6 @@ function AdminReturns() {
                           No action
                         </span>
                       )}
-
                     </div>
 
                   </td>

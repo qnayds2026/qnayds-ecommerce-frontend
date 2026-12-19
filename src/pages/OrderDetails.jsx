@@ -228,6 +228,13 @@ function ReturnsSection({ order }) {
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
 
+  // COD refund payout fields
+  const [refundMethod, setRefundMethod] = useState('UPI') // 'UPI' | 'BANK'
+  const [refundUpiId, setRefundUpiId] = useState('')
+  const [refundAccountName, setRefundAccountName] = useState('')
+  const [refundAccountNumber, setRefundAccountNumber] = useState('')
+  const [refundIfsc, setRefundIfsc] = useState('')
+
   // Action on an existing return: cancel / shipment / escalate
   const [action, setAction] = useState(null) // { type, id }
   const [actionNote, setActionNote] = useState('')
@@ -305,6 +312,31 @@ function ReturnsSection({ order }) {
       setFormError('Please describe the reason in the note')
       return
     }
+
+    const isCod = (order.payments || []).some((p) => p.method === 'COD')
+
+    if (isCod) {
+      if (refundMethod === 'UPI') {
+        if (!refundUpiId.trim() || !/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(refundUpiId.trim())) {
+          setFormError('Enter a valid UPI ID (e.g. name@upi)')
+          return
+        }
+      } else {
+        if (!refundAccountName.trim() || refundAccountName.trim().length < 2) {
+          setFormError('Enter the account holder name')
+          return
+        }
+        if (!refundAccountNumber.trim() || !/^\d{9,18}$/.test(refundAccountNumber.trim())) {
+          setFormError('Enter a valid account number (9–18 digits)')
+          return
+        }
+        if (!refundIfsc.trim() || !/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/.test(refundIfsc.trim())) {
+          setFormError('Enter a valid IFSC code (e.g. SBIN0001234)')
+          return
+        }
+      }
+    }
+
     setSubmitting(true)
     setFormError('')
     try {
@@ -314,11 +346,28 @@ function ReturnsSection({ order }) {
         items: selectedItems.map((i) => ({ orderItemId: i.id, quantity: qtyByItem[i.id] })),
       }
       if (note.trim()) body.customerNote = note.trim()
+
+      if (isCod) {
+        body.refundMethod = refundMethod
+        if (refundMethod === 'UPI') {
+          body.refundUpiId = refundUpiId.trim()
+        } else {
+          body.refundAccountName = refundAccountName.trim()
+          body.refundAccountNumber = refundAccountNumber.trim()
+          body.refundIfsc = refundIfsc.trim().toUpperCase()
+        }
+      }
+
       await apiRequest('/returns', { method: 'POST', body: JSON.stringify(body) })
       setShowForm(false)
       setQtyByItem({})
       setNote('')
       setReason('DEFECTIVE')
+      setRefundUpiId('')
+      setRefundAccountName('')
+      setRefundAccountNumber('')
+      setRefundIfsc('')
+      setRefundMethod('UPI')
       await loadReturns()
     } catch (err) {
       setFormError(err?.message || 'Could not submit the return request')
@@ -495,6 +544,76 @@ function ReturnsSection({ order }) {
             </p>
           )}
 
+          {/* COD payout details */}
+          {(order.payments || []).some((p) => p.method === 'COD') && (
+            <div className="space-y-3 border border-orange-100 rounded-lg bg-orange-50 p-4">
+              <p className="text-sm font-medium text-[#101A30]">
+                Refund payout details{' '}
+                <span className="text-xs font-normal text-[#52647D]">
+                  (required for Cash on Delivery orders)
+                </span>
+              </p>
+
+              {/* Method toggle */}
+              <div className="flex gap-3">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="radio"
+                    name="refundMethod"
+                    value="UPI"
+                    checked={refundMethod === 'UPI'}
+                    onChange={() => setRefundMethod('UPI')}
+                  />
+                  UPI
+                </label>
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="radio"
+                    name="refundMethod"
+                    value="BANK"
+                    checked={refundMethod === 'BANK'}
+                    onChange={() => setRefundMethod('BANK')}
+                  />
+                  Bank Transfer
+                </label>
+              </div>
+
+              {refundMethod === 'UPI' ? (
+                <input
+                  value={refundUpiId}
+                  onChange={(e) => setRefundUpiId(e.target.value)}
+                  maxLength={256}
+                  placeholder="UPI ID (e.g. name@upi)"
+                  className={inputCls}
+                />
+              ) : (
+                <>
+                  <input
+                    value={refundAccountName}
+                    onChange={(e) => setRefundAccountName(e.target.value)}
+                    maxLength={100}
+                    placeholder="Account holder name"
+                    className={inputCls}
+                  />
+                  <input
+                    value={refundAccountNumber}
+                    onChange={(e) => setRefundAccountNumber(e.target.value)}
+                    maxLength={18}
+                    placeholder="Account number"
+                    className={inputCls}
+                  />
+                  <input
+                    value={refundIfsc}
+                    onChange={(e) => setRefundIfsc(e.target.value.toUpperCase())}
+                    maxLength={11}
+                    placeholder="IFSC code (e.g. SBIN0001234)"
+                    className={`${inputCls} uppercase tracking-widest`}
+                  />
+                </>
+              )}
+            </div>
+          )}
+
           {formError && <p className="text-sm text-red-600">{formError}</p>}
 
           <div className="flex gap-3">
@@ -510,6 +629,11 @@ function ReturnsSection({ order }) {
                 setShowForm(false)
                 setFormError('')
                 setQtyByItem({})
+                setRefundUpiId('')
+                setRefundAccountName('')
+                setRefundAccountNumber('')
+                setRefundIfsc('')
+                setRefundMethod('UPI')
               }}
               className="px-5 py-2.5 rounded-lg text-sm font-medium text-[#52647D] border border-gray-200"
             >
