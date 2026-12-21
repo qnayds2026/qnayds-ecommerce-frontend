@@ -311,32 +311,35 @@ function Checkout() {
     if (!validateReselling(items)) return
     setPlacing(true)
     try {
-      const addrRes = await apiRequest('/addresses', {
-        method: 'POST',
-        body: JSON.stringify({
-          recipientName: recipient.name.trim(),
-          phone: recipient.phone.trim(),
-          addressLine1: recipient.addressLine1.trim(),
-          ...(recipient.addressLine2.trim()
-            ? { addressLine2: recipient.addressLine2.trim() }
-            : {}),
-          city: recipient.city.trim(),
-          state: recipient.state.trim(),
-          postalCode: recipient.postalCode.trim(),
-          country: 'India',
-        }),
-      })
+      const orderItems = items.map((item) => ({
+        variantId: item.variant.id,
+        quantity: item.quantity,
+        margin: (parseFloat(margins[item.variant.id]) || 0).toFixed(2),
+      }))
 
-      const firstVid = items[0].variant.id
-      await apiRequest('/checkout', {
+      const customer = {
+        name: recipient.name.trim(),
+        phone: recipient.phone.trim(),
+        addressLine1: recipient.addressLine1.trim(),
+        ...(recipient.addressLine2.trim()
+          ? { addressLine2: recipient.addressLine2.trim() }
+          : {}),
+        city: recipient.city.trim(),
+        state: recipient.state.trim(),
+        postalCode: recipient.postalCode.trim(),
+      }
+
+      const body = {
+        items: orderItems,
+        customer,
+        paymentMethod,
+        ...(shareCode.trim() ? { shareCode: shareCode.trim() } : {}),
+      }
+
+      await apiRequest('/reseller/orders', {
         method: 'POST',
         headers: { 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify({
-          addressId: addrRes.data.id,
-          paymentMethod,
-          isReselling: true,
-          resellerMargin: (parseFloat(margins[firstVid]) || 0).toFixed(2),
-        }),
+        body: JSON.stringify(body),
       })
       dispatch(clearCart())
       navigate('/orders')

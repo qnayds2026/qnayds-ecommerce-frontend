@@ -49,11 +49,18 @@ export async function listResellerProducts({ page = 1, limit = 20, search } = {}
 
 // ── Shares ───────────────────────────────────────────────────────────────────
 
-export async function createShare(productId) {
+export async function createShare(productId, margin) {
+  const body = { productId }
+  if (margin !== undefined && parseFloat(margin) > 0) body.margin = String(parseFloat(margin))
   const res = await apiRequest('/reseller/shares', {
     method: 'POST',
-    body: JSON.stringify({ productId }),
+    body: JSON.stringify(body),
   })
+  return res?.data ?? null
+}
+
+export async function resolveShareCode(code) {
+  const res = await apiRequest(`/reseller/shares/resolve/${code}`)
   return res?.data ?? null
 }
 

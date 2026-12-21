@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Search, Plus, Trash2, Star, ArrowRight } from 'lucide-react'
+import { Search, Plus, Trash2, Star, ArrowRight, Share2, Copy, Check, Link2 } from 'lucide-react'
 import {
   applyResellerProfile,
   getResellerProfile,
@@ -24,6 +24,12 @@ import {
 } from '../../services/reseller/resellerProfileService'
 import { formatPrice, formatDateTime, SETTLEMENT_STATUS, formatStatusText } from '../../services/reseller/resellingStatus'
 import ResellingBadge from '../../components/reseller/ResellingBadge'
+
+const SITE_URL = import.meta.env.VITE_SITE_URL || window.location.origin
+
+function buildShareUrl(productId, code) {
+  return `${SITE_URL}/product/${productId}?ref=${code}`
+}
 
 // ── small helpers ──────────────────────────────────────────────────────────
 
@@ -100,7 +106,7 @@ function ApplyForm({ onSuccess }) {
       const body = { displayName: displayName.trim() }
       if (phone.trim()) body.phone = phone.trim()
       const profile = await applyResellerProfile(body)
-      setCachedResellerStatus(profile.status === 'APPROVED' ? 'approved' : 'none')
+      setCachedResellerStatus('approved')
       onSuccess(profile)
     } catch (err) {
       setApiError(err?.message || 'Could not submit application')
@@ -229,11 +235,6 @@ function ProfileTab({ profile, onUpdated }) {
             <span className="text-[#52647D] w-32">Applied on</span>
             <span className="text-[#101A30]">{formatDateTime(profile.createdAt)}</span>
           </div>
-          {profile.status === 'PENDING' && (
-            <p className="text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-lg px-4 py-3 mt-2">
-              Your application is under review. You'll be able to place reselling orders once approved.
-            </p>
-          )}
           {profile.status === 'REJECTED' && (
             <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3 mt-2">
               Your application was not approved. Please contact support for more information.
@@ -274,6 +275,154 @@ function ProfileTab({ profile, onUpdated }) {
   )
 }
 
+// ── Share panel (per product card) ────────────────────────────────────────
+
+function SharePanel({ productId, productName, share, onShareCreated }) {
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [localShare, setLocalShare] = useState(share)
+  const [margin, setMargin] = useState(share?.margin ? String(parseFloat(share.margin)) : '')
+
+  const ensureShare = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const s = await createShare(productId, margin || undefined)
+      setLocalShare(s)
+      onShareCreated?.(productId, s)
+      return s
+    } catch (err) {
+      setError(err?.message || 'Could not create share link')
+      return null
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const getUrl = (s) => buildShareUrl(s.productId || productId, s.code)
+
+  const handleCopy = async () => {
+    const s = await ensureShare()
+    if (!s) return
+    const url = getUrl(s)
+    navigator.clipboard.writeText(url).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    })
+  }
+
+  const handleWhatsApp = async () => {
+    const s = await ensureShare()
+    if (!s) return
+    const url = getUrl(s)
+    const text = encodeURIComponent(`Check out ${productName}!\n${url}`)
+    window.open(`https://wa.me/?text=${text}`, '_blank')
+  }
+
+  const handleFacebook = async () => {
+    const s = await ensureShare()
+    if (!s) return
+    const url = encodeURIComponent(getUrl(s))
+    window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}`, '_blank')
+  }
+
+  const handleInstagram = async () => {
+    const s = await ensureShare()
+    if (!s) return
+    const url = getUrl(s)
+    navigator.clipboard.writeText(url).then(() => {
+      alert('Link copied! Open Instagram and paste it in your story or bio.')
+    })
+  }
+
+  return (
+    <div className="mt-3 border-t border-gray-100 pt-3">
+      {/* Margin input — compact single row */}
+      <div className="flex items-center gap-2 mb-2">
+        <label className="text-xs text-[#52647D] shrink-0">Your margin (₹)</label>
+        <input
+          type="number"
+          min="0"
+          step="1"
+          value={margin}
+          onChange={e => setMargin(e.target.value)}
+          placeholder="0"
+          className="w-20 px-2 py-1 rounded-lg bg-[#F0F0F8] border border-transparent focus:border-purple-400 outline-none text-sm text-[#101A30]"
+        />
+        {margin && parseFloat(margin) > 0 && (
+          <span className="text-xs text-purple-700 font-medium">Customer sees +₹{parseFloat(margin)}</span>
+        )}
+      </div>
+
+      {error && <p className="text-xs text-red-600 mb-2">{error}</p>}
+      {loading && <p className="text-xs text-[#52647D] mb-2">Creating share link…</p>}
+
+      {/* Copy link row */}
+      {localShare && (
+        <div className="flex items-center gap-1.5 mb-2 bg-[#F0F0F8] rounded-lg px-3 py-1.5">
+          <Link2 size={12} className="text-[#52647D] shrink-0" />
+          <span className="text-xs text-[#52647D] truncate flex-1 font-mono">
+            {getUrl(localShare)}
+          </span>
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {/* WhatsApp */}
+        <button
+          onClick={handleWhatsApp}
+          disabled={loading}
+          title="Share on WhatsApp"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#25D366] text-white hover:bg-[#1ebe59] disabled:opacity-50"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+          </svg>
+          WhatsApp
+        </button>
+
+        {/* Facebook */}
+        <button
+          onClick={handleFacebook}
+          disabled={loading}
+          title="Share on Facebook"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#1877F2] text-white hover:bg-[#166fe5] disabled:opacity-50"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+          </svg>
+          Facebook
+        </button>
+
+        {/* Instagram */}
+        <button
+          onClick={handleInstagram}
+          disabled={loading}
+          title="Share on Instagram (copies link)"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white disabled:opacity-50"
+          style={{ background: 'linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)' }}
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/>
+          </svg>
+          Instagram
+        </button>
+
+        {/* Copy link */}
+        <button
+          onClick={handleCopy}
+          disabled={loading}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-300 text-[#101A30] hover:bg-[#F0F0F8] disabled:opacity-50"
+        >
+          {copied ? <Check size={12} className="text-green-600" /> : <Copy size={12} />}
+          {copied ? 'Copied!' : 'Copy link'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 // ── Products tab ───────────────────────────────────────────────────────────
 
 function ProductsTab() {
@@ -284,8 +433,8 @@ function ProductsTab() {
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
   const [pagination, setPagination] = useState({})
-  const [sharingId, setSharingId] = useState(null)
-  const [shareMsg, setShareMsg] = useState({}) // { [productId]: string }
+  // { [productId]: shareObject } — populated when a share is created/returned
+  const [shareMap, setShareMap] = useState({})
 
   const load = useCallback(async (p, q) => {
     setLoading(true)
@@ -305,17 +454,8 @@ function ProductsTab() {
 
   const handleSearch = (e) => { e.preventDefault(); setPage(1); setQuery(search) }
 
-  const handleShare = async (productId) => {
-    setSharingId(productId)
-    setShareMsg(prev => ({ ...prev, [productId]: '' }))
-    try {
-      const res = await createShare(productId)
-      setShareMsg(prev => ({ ...prev, [productId]: `Share code: ${res?.share?.code || res?.code}` }))
-    } catch (err) {
-      setShareMsg(prev => ({ ...prev, [productId]: err?.message || 'Could not create share' }))
-    } finally {
-      setSharingId(null)
-    }
+  const handleShareCreated = (productId, share) => {
+    setShareMap(prev => ({ ...prev, [productId]: share }))
   }
 
   const totalPages = pagination.total ? Math.ceil(pagination.total / (pagination.limit || 12)) : 1
@@ -360,26 +500,21 @@ function ProductsTab() {
               </p>
               <p className="text-xs text-[#52647D] mt-0.5">{p.variants?.length} variant{p.variants?.length !== 1 ? 's' : ''}</p>
 
-              <div className="mt-3 flex flex-col gap-2">
+              <div className="mt-2">
                 <Link
                   to={`/product/${p.id}`}
                   className="text-xs text-[#2864F0] font-medium hover:underline flex items-center gap-1"
                 >
                   View product <ArrowRight size={12} />
                 </Link>
-                <button
-                  disabled={sharingId === p.id}
-                  onClick={() => handleShare(p.id)}
-                  className="text-xs text-purple-600 font-medium border border-purple-200 rounded-lg px-3 py-1.5 hover:bg-purple-50 disabled:opacity-50"
-                >
-                  {sharingId === p.id ? 'Creating share…' : '+ Create share link'}
-                </button>
-                {shareMsg[p.id] && (
-                  <p className={`text-xs mt-0.5 ${shareMsg[p.id].startsWith('Share code') ? 'text-green-700' : 'text-red-600'}`}>
-                    {shareMsg[p.id]}
-                  </p>
-                )}
               </div>
+
+              <SharePanel
+                productId={p.id}
+                productName={p.name}
+                share={shareMap[p.id] || null}
+                onShareCreated={handleShareCreated}
+              />
             </div>
           </div>
         ))}
@@ -422,9 +557,10 @@ function SharesTab() {
 
   useEffect(() => { load(page) }, [page, load])
 
-  const copy = (code) => {
-    navigator.clipboard.writeText(code).then(() => {
-      setCopied(code)
+  const copy = (share) => {
+    const url = buildShareUrl(share.productId, share.code)
+    navigator.clipboard.writeText(url).then(() => {
+      setCopied(share.code)
       setTimeout(() => setCopied(null), 2000)
     })
   }
@@ -440,7 +576,7 @@ function SharesTab() {
         </Link>
       }
     >
-      <p className="text-xs text-[#52647D] mb-4">Share codes link customers directly to your reselling price for a product.</p>
+      <p className="text-xs text-[#52647D] mb-4">These are your shareable product links. Send them to customers — when they open the link they'll see the product with your margin included.</p>
 
       {loading && <p className="text-sm text-[#52647D]">Loading shares…</p>}
       {!loading && error && (
@@ -457,22 +593,47 @@ function SharesTab() {
 
       <div className="space-y-3">
         {shares.map(s => (
-          <div key={s.id} className="border border-gray-100 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="font-medium text-[#101A30] text-sm">{s.product?.name}</p>
-              <p className="text-xs text-[#52647D] mt-0.5">Code: <span className="font-mono font-semibold">{s.code}</span></p>
-              <p className="text-xs text-[#52647D]">Created {formatDateTime(s.createdAt)}</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className={`text-xs px-2 py-0.5 rounded-full border font-semibold ${s.isActive ? 'bg-green-50 text-green-700 border-green-200' : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
+          <div key={s.id} className="border border-gray-100 rounded-lg p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
+              <div className="min-w-0">
+                <p className="font-medium text-[#101A30] text-sm">{s.product?.name}</p>
+                <p className="text-xs text-[#52647D]">Created {formatDateTime(s.createdAt)}</p>
+              </div>
+              <span className={`text-xs px-2 py-0.5 rounded-full border font-semibold shrink-0 ${s.isActive ? 'bg-green-50 text-green-700 border-green-200' : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
                 {s.isActive ? 'Active' : 'Inactive'}
               </span>
+            </div>
+            {/* Full URL display */}
+            <div className="flex items-center gap-1.5 bg-[#F0F0F8] rounded-lg px-3 py-1.5 mb-2">
+              <Link2 size={11} className="text-[#52647D] shrink-0" />
+              <span className="text-xs text-[#52647D] truncate flex-1 font-mono">
+                {buildShareUrl(s.productId, s.code)}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
               <button
-                onClick={() => copy(s.code)}
-                className="text-xs text-[#2864F0] border border-[#2864F0]/30 px-3 py-1.5 rounded-lg font-medium hover:bg-[#F0F0F8]"
+                onClick={() => copy(s)}
+                className="flex items-center gap-1.5 text-xs text-[#2864F0] border border-[#2864F0]/30 px-3 py-1.5 rounded-lg font-medium hover:bg-[#F0F0F8]"
               >
-                {copied === s.code ? 'Copied!' : 'Copy code'}
+                {copied === s.code ? <Check size={12} className="text-green-600" /> : <Copy size={12} />}
+                {copied === s.code ? 'Copied!' : 'Copy link'}
               </button>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(`Check out ${s.product?.name}!\n${buildShareUrl(s.productId, s.code)}`)}`}
+                target="_blank" rel="noopener noreferrer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#25D366] text-white hover:bg-[#1ebe59]"
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                WhatsApp
+              </a>
+              <a
+                href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(buildShareUrl(s.productId, s.code))}`}
+                target="_blank" rel="noopener noreferrer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#1877F2] text-white hover:bg-[#166fe5]"
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+                Facebook
+              </a>
             </div>
           </div>
         ))}
@@ -970,7 +1131,7 @@ function BankAccountsTab() {
 
 export default function ResellerHub() {
   const navigate = useNavigate()
-  const [phase, setPhase] = useState('loading') // loading | no-profile | pending | approved
+  const [phase, setPhase] = useState('loading') // loading | no-profile | approved
   const [profile, setProfile] = useState(null)
   const [activeTab, setActiveTab] = useState('profile')
 
@@ -981,10 +1142,8 @@ export default function ResellerHub() {
     getResellerProfile()
       .then(p => {
         setProfile(p)
-        setPhase(p.status === 'APPROVED' ? 'approved' : 'pending')
-        // Update the cache based on actual profile status
-        if (p.status === 'APPROVED') setCachedResellerStatus('approved')
-        else setCachedResellerStatus('none')
+        setPhase('approved')
+        setCachedResellerStatus('approved')
       })
       .catch(err => {
         if (err?.status === 404) setPhase('no-profile')
@@ -994,13 +1153,8 @@ export default function ResellerHub() {
 
   const handleApplied = (p) => {
     setProfile(p)
-    if (p.status === 'APPROVED') {
-      setCachedResellerStatus('approved')
-      setPhase('approved')
-    } else {
-      setCachedResellerStatus('none')
-      setPhase('pending')
-    }
+    setCachedResellerStatus('approved')
+    setPhase('approved')
   }
 
   const handleUpdated = (p) => {
@@ -1037,22 +1191,6 @@ export default function ResellerHub() {
         {phase === 'no-profile' && (
           <div className="bg-white rounded-xl shadow-sm p-6">
             <ApplyForm onSuccess={handleApplied} />
-          </div>
-        )}
-
-        {/* Applied but not approved — show profile only */}
-        {phase === 'pending' && profile && (
-          <div className="space-y-5">
-            <ProfileTab profile={profile} onUpdated={handleUpdated} />
-            <div className="bg-white rounded-xl shadow-sm p-6 text-center">
-              <p className="text-sm text-[#52647D]">
-                Full reseller features (products, shares, orders, earnings, settlements) will be
-                available once your profile is approved by QNAYDS.
-              </p>
-              <Link to="/orders" className="inline-block mt-3 text-sm text-[#2864F0] font-medium hover:underline">
-                View your orders
-              </Link>
-            </div>
           </div>
         )}
 

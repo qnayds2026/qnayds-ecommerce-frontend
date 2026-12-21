@@ -1,8 +1,9 @@
 
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useDispatch } from 'react-redux'
 import { apiRequest } from '../services/api'
+import { resolveShareCode } from '../services/reseller/resellerService'
 import { addToCart } from '../store/cartSlice'
 import { Share2 } from 'lucide-react'
 import ReviewSection from '../components/ReviewSection'
@@ -11,6 +12,9 @@ import { ProductDetailsSkeleton } from '../components/Skeleton'
 
 function ProductDetails() {
   const { id } = useParams()
+  const [searchParams] = useSearchParams()
+  const refCode = searchParams.get('ref')
+  const urlMargin = parseFloat(searchParams.get('margin') || '0') || 0
   const navigate = useNavigate()
   const dispatch = useDispatch()
 
@@ -22,6 +26,7 @@ function ProductDetails() {
   const [message, setMessage] = useState('')
   const [adding, setAdding] = useState(false)
   const [wishlisted, setWishlisted] = useState(false)
+  const [resellerShare, setResellerShare] = useState(null) // { code, reseller: { displayName } }
 
   // Load the product
   useEffect(() => {
@@ -50,6 +55,14 @@ function ProductDetails() {
 
     loadProduct()
   }, [id])
+
+  // Load reseller share info if ?ref=CODE is in the URL
+  useEffect(() => {
+    if (!refCode) return
+    resolveShareCode(refCode)
+      .then(data => setResellerShare(data))
+      .catch(() => setResellerShare(null)) // invalid/expired code — silently ignore
+  }, [refCode])
 
   // Check whether this product is already in the wishlist
   useEffect(() => {
@@ -81,8 +94,16 @@ function ProductDetails() {
     )
 
   const stock = getStock(selectedVariant)
-  const price = Number(selectedVariant?.price || 0)
+  const basePrice = Number(selectedVariant?.price || 0)
+  const isResellerLink = !!resellerShare
+  const resellerMargin = isResellerLink ? (parseFloat(resellerShare?.margin) || 0) : 0
+  const price = basePrice + resellerMargin
   const comparePrice = Number(selectedVariant?.compareAtPrice || 0)
+
+  // If opened via a reseller share link, find the margin for the selected variant
+  const resellerVariant = resellerShare?.product?.variants?.find(v => v.id === selectedVariantId)
+  // Backend doesn't store margin per-variant in the share; the margin is set at checkout.
+  // We show a "reseller link" badge so the customer knows they arrived via a reseller.
 
   const discount =
     comparePrice > price
@@ -121,6 +142,13 @@ function ProductDetails() {
       await dispatch(
         addToCart({ variantId: selectedVariantId, quantity: 1 })
       ).unwrap()
+
+      // Store the reseller share code and margin so the checkout page can use it
+      if (refCode) {
+        sessionStorage.setItem('resellerRefCode', refCode)
+        if (resellerMargin > 0) sessionStorage.setItem('resellerMargin', String(resellerMargin))
+        else sessionStorage.removeItem('resellerMargin')
+      }
 
       setMessage('Added to cart')
       return true
@@ -321,7 +349,7 @@ function ProductDetails() {
                         </span>
 
                         <span className="block text-xs">
-                          ₹{Number(v.price).toLocaleString('en-IN')}
+                          ₹{(Number(v.price) + (isResellerLink ? resellerMargin : 0)).toLocaleString('en-IN')}
                           {vStock === 0 ? ' · Out of stock' : ''}
                         </span>
                       </button>
