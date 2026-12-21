@@ -155,6 +155,35 @@ function AdminProducts() {
     }
   }
 
+  // Permanently delete any product (order history snapshots stay intact)
+  const handleDelete = async (product) => {
+    const ok = window.confirm(
+      `Permanently delete "${product.name}"?\n\nAny existing order history (name, price, invoice) will be kept, but the product photo & link will no longer appear on old orders.\nThis cannot be undone.`
+    )
+    if (!ok) return
+
+    try {
+      setBusyId(product.id)
+      setError('')
+      setSuccess('')
+
+      await apiRequest(`/admin/products/${product.id}`, {
+        method: 'DELETE',
+      })
+
+      setSuccess(`"${product.name}" deleted permanently.`)
+      if (products.length === 1 && page > 1) {
+        setPage((p) => p - 1)
+      } else {
+        setRefreshKey((k) => k + 1)
+      }
+    } catch (err) {
+      setError(err.message || 'Could not delete product')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   return (
     <div>
       <h2 className="text-2xl font-bold text-[#101A30]">Products</h2>
@@ -274,6 +303,13 @@ function AdminProducts() {
                           {busyId === product.id ? 'Please wait...' : action.label}
                         </button>
                       ))}
+                      <button
+                        disabled={busyId === product.id}
+                        onClick={() => handleDelete(product)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium transition disabled:opacity-50 bg-red-50 text-red-700 border border-red-200 hover:bg-red-100"
+                      >
+                        {busyId === product.id ? 'Please wait...' : 'Delete'}
+                      </button>
                     </div>
                   </td>
                 </tr>

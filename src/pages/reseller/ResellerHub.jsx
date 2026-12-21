@@ -730,7 +730,7 @@ function SettlementsTab() {
 
 // ── Bank Accounts tab ──────────────────────────────────────────────────────
 
-const emptyBankForm = { accountHolderName: '', accountNumber: '', ifsc: '', bankName: '' }
+const emptyBankForm = { accountHolderName: '', accountNumber: '', ifsc: '', bankName: '', upiId: '' }
 
 function BankAccountsTab() {
   const [accounts, setAccounts] = useState([])
@@ -765,6 +765,9 @@ function BankAccountsTab() {
     if (!form.accountHolderName.trim() || form.accountHolderName.trim().length < 2) e.accountHolderName = 'Min 2 characters'
     if (editId === null && !/^\d{9,18}$/.test(form.accountNumber.trim())) e.accountNumber = 'Enter a valid account number (9–18 digits)'
     if (!/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/.test(form.ifsc.trim())) e.ifsc = 'Enter a valid IFSC code'
+    if (form.upiId.trim() && !/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(form.upiId.trim())) {
+      e.upiId = 'Enter a valid UPI ID (e.g. name@upi)'
+    }
     setFormErrors(e)
     return Object.keys(e).length === 0
   }
@@ -781,6 +784,7 @@ function BankAccountsTab() {
         if (form.accountNumber.trim()) body.accountNumber = form.accountNumber.trim()
         if (form.ifsc.trim()) body.ifsc = form.ifsc.trim().toUpperCase()
         if (form.bankName.trim() !== undefined) body.bankName = form.bankName.trim() || null
+        body.upiId = form.upiId.trim() || null
         await updateBankAccount(editId, body)
       } else {
         const body = {
@@ -789,6 +793,7 @@ function BankAccountsTab() {
           ifsc: form.ifsc.trim().toUpperCase(),
         }
         if (form.bankName.trim()) body.bankName = form.bankName.trim()
+        if (form.upiId.trim()) body.upiId = form.upiId.trim()
         await createBankAccount(body)
       }
       setForm(emptyBankForm)
@@ -831,7 +836,7 @@ function BankAccountsTab() {
 
   const startEdit = (acc) => {
     setEditId(acc.id)
-    setForm({ accountHolderName: acc.accountHolderName, accountNumber: '', ifsc: acc.ifsc, bankName: acc.bankName || '' })
+    setForm({ accountHolderName: acc.accountHolderName, accountNumber: '', ifsc: acc.ifsc, bankName: acc.bankName || '', upiId: acc.upiId || '' })
     setFormErrors({})
     setSaveError('')
     setShowForm(true)
@@ -888,6 +893,13 @@ function BankAccountsTab() {
             </label>
             <input value={form.bankName} onChange={e => setForm(f => ({...f, bankName: e.target.value}))} className={inputCls(false)} placeholder="e.g. State Bank of India" />
           </div>
+          <div>
+            <label className="block text-sm font-medium text-[#101A30] mb-1">
+              UPI ID <span className="text-[#52647D] font-normal">(optional)</span>
+            </label>
+            <input value={form.upiId} onChange={e => setForm(f => ({...f, upiId: e.target.value}))} className={inputCls(formErrors.upiId)} placeholder="e.g. name@upi" />
+            <FieldError msg={formErrors.upiId} />
+          </div>
           {saveError && <p className="text-sm text-red-600">{saveError}</p>}
           <div className="flex gap-3">
             <button type="submit" disabled={saving} className="bg-[#2864F0] text-white px-6 py-2.5 rounded-lg text-sm font-semibold disabled:opacity-50">
@@ -930,6 +942,9 @@ function BankAccountsTab() {
                   <p className="text-xs text-[#52647D] mt-0.5">
                     {acc.bankName ? `${acc.bankName} · ` : ''}****{acc.accountLast4} · {acc.ifsc}
                   </p>
+                  {acc.upiId && (
+                    <p className="text-xs text-[#52647D] mt-0.5">UPI: {acc.upiId}</p>
+                  )}
                 </div>
                 <span className={`px-2.5 py-1 rounded-full border text-xs font-semibold ${vMeta.cls}`}>{vMeta.label}</span>
               </div>
