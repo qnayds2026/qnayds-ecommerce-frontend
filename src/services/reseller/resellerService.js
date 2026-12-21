@@ -133,7 +133,7 @@ export async function getBankAccount(id) {
 }
 
 export async function createBankAccount(body) {
-  // body: { accountHolderName, accountNumber, ifsc, bankName? }
+  // body: { accountHolderName, accountNumber, ifsc, bankName?, upiId? }
   const res = await apiRequest('/reseller/bank-accounts', {
     method: 'POST',
     body: JSON.stringify(body),
