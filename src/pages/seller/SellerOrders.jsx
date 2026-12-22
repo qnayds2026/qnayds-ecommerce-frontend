@@ -33,18 +33,84 @@ function fmt(amount) {
   return `₹${Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
 }
 
+function toLocalDateString(date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function getPresetDateRange(preset) {
+  const today = new Date()
+  const start = new Date(today)
+
+  if (preset === 'today') {
+    const d = toLocalDateString(today)
+    return { fromDate: d, toDate: d }
+  }
+  if (preset === 'yesterday') {
+    start.setDate(today.getDate() - 1)
+    const d = toLocalDateString(start)
+    return { fromDate: d, toDate: d }
+  }
+  if (preset === 'last7') {
+    start.setDate(today.getDate() - 6)
+    return { fromDate: toLocalDateString(start), toDate: toLocalDateString(today) }
+  }
+  if (preset === 'last30') {
+    start.setDate(today.getDate() - 29)
+    return { fromDate: toLocalDateString(start), toDate: toLocalDateString(today) }
+  }
+  return { fromDate: '', toDate: '' }
+}
+
 function SellerOrders() {
   const [orders,     setOrders]     = useState([])
   const [pagination, setPagination] = useState({ page:1, limit:10, total:0, totalPages:1 })
   const [loading,    setLoading]    = useState(true)
   const [error,      setError]      = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [datePreset,   setDatePreset]   = useState('all')
+  const [fromDate,     setFromDate]     = useState('')
+  const [toDate,       setToDate]       = useState('')
 
-  useEffect(() => { fetchOrders(1) }, [statusFilter])
+  useEffect(() => {
+    fetchOrders(1)
+  }, [statusFilter, datePreset, fromDate, toDate])
+
+  const handleDatePresetChange = (value) => {
+    setDatePreset(value)
+    if (value === 'custom') {
+      return
+    }
+    const range = getPresetDateRange(value)
+    setFromDate(range.fromDate)
+    setToDate(range.toDate)
+  }
+
+  const handleClearDateFilter = () => {
+    setDatePreset('all')
+    setFromDate('')
+    setToDate('')
+  }
 
   const fetchOrders = page => {
+    if (fromDate && toDate && fromDate > toDate) {
+      setError('From date cannot be after To date.')
+      setOrders([])
+      setPagination({ page: 1, limit: 10, total: 0, totalPages: 1 })
+      setLoading(false)
+      return
+    }
     setLoading(true)
-    sellerService.listOrders({ page, limit: 10, ...(statusFilter ? { status: statusFilter } : {}) })
+    setError('')
+    sellerService.listOrders({
+      page,
+      limit: 10,
+      ...(statusFilter ? { status: statusFilter } : {}),
+      ...(fromDate ? { fromDate } : {}),
+      ...(toDate ? { toDate } : {}),
+    })
       .then(res => {
         setOrders(res?.data?.orders || [])
         setPagination(res?.data?.pagination || { page:1, limit:10, total:0, totalPages:1 })
@@ -53,15 +119,64 @@ function SellerOrders() {
       .finally(() => setLoading(false))
   }
 
+  const hasDateFilter = datePreset !== 'all' || Boolean(fromDate || toDate)
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-bold text-[#101A30]">Orders</h2>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
-          className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-[#2864F0]">
-          <option value="">All Statuses</option>
-          {Object.keys(STATUS_COLOR).map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
+            className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-[#2864F0]">
+            <option value="">All Statuses</option>
+            {Object.keys(STATUS_COLOR).map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+
+          <select
+            value={datePreset}
+            onChange={e => handleDatePresetChange(e.target.value)}
+            className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-[#2864F0]"
+          >
+            <option value="all">All Dates</option>
+            <option value="today">Today</option>
+            <option value="yesterday">Yesterday</option>
+            <option value="last7">Last 7 Days</option>
+            <option value="last30">Last 30 Days</option>
+            <option value="custom">Custom Range</option>
+          </select>
+
+          {datePreset === 'custom' && (
+            <>
+              <input
+                type="date"
+                value={fromDate}
+                max={toDate || undefined}
+                onChange={e => setFromDate(e.target.value)}
+                aria-label="From date"
+                className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-[#2864F0]"
+              />
+              <span className="text-xs text-[#52647D]">to</span>
+              <input
+                type="date"
+                value={toDate}
+                min={fromDate || undefined}
+                onChange={e => setToDate(e.target.value)}
+                aria-label="To date"
+                className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-[#2864F0]"
+              />
+            </>
+          )}
+
+          {hasDateFilter && (
+            <button
+              type="button"
+              onClick={handleClearDateFilter}
+              className="px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs font-medium text-[#52647D] hover:text-[#101A30] hover:bg-gray-50"
+            >
+              Clear
+            </button>
+          )}
+        </div>
       </div>
 
       {error && <div className="bg-red-50 border border-red-200 rounded-2xl p-3 text-sm text-red-600">{error}</div>}
@@ -74,7 +189,9 @@ function SellerOrders() {
         ) : orders.length === 0 ? (
           <div className="py-16 text-center">
             <ShoppingBag size={40} className="mx-auto text-gray-300 mb-3" />
-            <p className="text-sm text-[#52647D]">No orders found.</p>
+            <p className="text-sm text-[#52647D]">
+              {hasDateFilter ? 'No orders found for the selected date range.' : 'No orders found.'}
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">

@@ -57,9 +57,15 @@ const sellerService = {
     sellerAxiosInstance.delete(SELLER_ENDPOINTS.DELETE_IMAGE(imageId)),
 
   // ORDERS
-  listOrders: ({ page = 1, limit = 10, status } = {}) =>
+  listOrders: ({ page = 1, limit = 10, status, fromDate, toDate } = {}) =>
     sellerAxiosInstance.get(SELLER_ENDPOINTS.SELLER_ORDERS, {
-      params: { page, limit, ...(status ? { status } : {}) },
+      params: {
+        page,
+        limit,
+        ...(status ? { status } : {}),
+        ...(fromDate ? { fromDate } : {}),
+        ...(toDate ? { toDate } : {}),
+      },
     }),
 
   getOrder: (orderId) =>
