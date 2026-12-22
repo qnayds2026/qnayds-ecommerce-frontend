@@ -1,6 +1,7 @@
 // File: src/pages/AdminProducts.jsx
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../services/api'
+import { Download } from 'lucide-react'
 
 // Status filter tabs (value '' means all products)
 const tabs = [
@@ -54,6 +55,39 @@ function formatDate(value) {
 
 
 
+function exportProductsToExcel(products, filters) {
+  const headers = ['Product Name', 'Brand', 'Seller', 'Category', 'Status', 'Resellable', 'Created']
+
+  const rows = products.map(p => [
+    p.name || '',
+    p.brand || '—',
+    p.seller?.shopName || '—',
+    p.category?.name || '—',
+    p.status,
+    p.isResellable ? 'Yes' : 'No',
+    p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—',
+  ])
+
+  const escape = val => {
+    const str = String(val)
+    if (str.includes(',') || str.includes('"') || str.includes('\n')) return `"${str.replace(/"/g, '""')}"`
+    return str
+  }
+
+  const csvLines = [headers, ...rows].map(row => row.map(escape).join(','))
+  const csvContent = '\uFEFF' + csvLines.join('\n')
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  const statusPart = filters.status || 'all'
+  const searchPart = filters.search ? `_${filters.search.replace(/\s+/g, '-')}` : ''
+  link.href = url
+  link.download = `products_${statusPart}${searchPart}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 function AdminProducts() {
   const [activeTab, setActiveTab] = useState('')
   const [searchInput, setSearchInput] = useState('')
@@ -64,8 +98,9 @@ function AdminProducts() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [busyId, setBusyId] = useState(null) // product id currently being updated
-  const [refreshKey, setRefreshKey] = useState(0) // change this to reload the list
+  const [busyId, setBusyId] = useState(null)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [exporting, setExporting] = useState(false)
 
   // Load products whenever status tab, search text, page or refreshKey changes
   useEffect(() => {
@@ -184,12 +219,51 @@ function AdminProducts() {
     }
   }
 
+  const handleExport = async () => {
+    setExporting(true)
+    setError('')
+    try {
+      let allProducts = []
+      let pg = 1
+      while (true) {
+        const params = new URLSearchParams()
+        params.set('page', String(pg))
+        params.set('limit', '50')
+        if (activeTab) params.set('status', activeTab)
+        if (search) params.set('search', search)
+        const res = await apiRequest(`/admin/products?${params.toString()}`)
+        const batch = res.data?.products || []
+        allProducts = [...allProducts, ...batch]
+        const totalPages = res.data?.pagination?.totalPages || 1
+        if (pg >= totalPages) break
+        pg++
+      }
+      exportProductsToExcel(allProducts, { status: activeTab, search })
+    } catch (err) {
+      setError(err.message || 'Export failed')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <div>
-      <h2 className="text-2xl font-bold text-[#101A30]">Products</h2>
-      <p className="text-sm text-[#52647D] mt-1">
-        Review and manage products from every seller. ({pagination.total} total)
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold text-[#101A30]">Products</h2>
+          <p className="text-sm text-[#52647D] mt-1">
+            Review and manage products from every seller. ({pagination.total} total)
+          </p>
+        </div>
+        <button
+          onClick={handleExport}
+          disabled={exporting || loading}
+          className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold border border-green-300 bg-green-50 text-green-700 hover:bg-green-100 disabled:opacity-50 transition"
+        >
+          <Download size={15} />
+          {exporting ? 'Exporting…' : 'Export Excel'}
+        </button>
+      </div>
 
       {/* Status tabs */}
       <div className="flex flex-wrap gap-2 mt-6">

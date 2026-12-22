@@ -10,7 +10,7 @@ import CallButton from '../../components/CallButton'
 import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../../utils/whatsapp'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ShoppingBag, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ShoppingBag, ChevronLeft, ChevronRight, Download } from 'lucide-react'
 
 const STATUS_COLOR = {
   PENDING_PAYMENT: 'bg-gray-100    text-gray-600',
@@ -31,6 +31,50 @@ const PAYMENT_COLOR = {
 
 function fmt(amount) {
   return `₹${Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
+}
+
+function exportToExcel(orders, filters) {
+  const headers = ['Order ID', 'Date', 'Customer Name', 'Phone', 'Items', 'Amount (₹)', 'Payment Method', 'Payment Status', 'Order Status', 'Type']
+
+  const rows = orders.map(o => {
+    const payment = o.order?.payments?.[0]
+    return [
+      '#' + o.id.slice(-8).toUpperCase(),
+      new Date(o.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+      o.order?.deliveryName || '',
+      o.order?.deliveryPhone || '',
+      o.items?.length ?? 0,
+      Number(o.totalAmount).toFixed(2),
+      payment?.method || '—',
+      payment?.status || '—',
+      o.status,
+      o.order?.resellerId ? 'Reseller' : 'Direct',
+    ]
+  })
+
+  // Build CSV content (Excel opens CSV fine)
+  const escape = val => {
+    const str = String(val)
+    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+      return `"${str.replace(/"/g, '""')}"`
+    }
+    return str
+  }
+
+  const csvLines = [headers, ...rows].map(row => row.map(escape).join(','))
+  const csvContent = '\uFEFF' + csvLines.join('\n') // BOM for Excel UTF-8
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  const statusPart = filters.status || 'all-statuses'
+  const datePart = filters.fromDate && filters.toDate
+    ? `${filters.fromDate}_to_${filters.toDate}`
+    : filters.fromDate || filters.toDate || 'all-dates'
+  link.href = url
+  link.download = `orders_${statusPart}_${datePart}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
 }
 
 function toLocalDateString(date) {
@@ -73,6 +117,7 @@ function SellerOrders() {
   const [datePreset,   setDatePreset]   = useState('all')
   const [fromDate,     setFromDate]     = useState('')
   const [toDate,       setToDate]       = useState('')
+  const [exporting,    setExporting]    = useState(false)
 
   useEffect(() => {
     fetchOrders(1)
@@ -120,6 +165,35 @@ function SellerOrders() {
   }
 
   const hasDateFilter = datePreset !== 'all' || Boolean(fromDate || toDate)
+
+  const handleExport = async () => {
+    setExporting(true)
+    try {
+      // Backend max limit is 100 — fetch all pages and combine
+      let allOrders = []
+      let page = 1
+      const limit = 100
+      while (true) {
+        const res = await sellerService.listOrders({
+          page,
+          limit,
+          ...(statusFilter ? { status: statusFilter } : {}),
+          ...(fromDate ? { fromDate } : {}),
+          ...(toDate ? { toDate } : {}),
+        })
+        const batch = res?.data?.orders || []
+        allOrders = [...allOrders, ...batch]
+        const { totalPages } = res?.data?.pagination || {}
+        if (page >= (totalPages || 1)) break
+        page++
+      }
+      exportToExcel(allOrders, { status: statusFilter, fromDate, toDate })
+    } catch (err) {
+      setError(err.message || 'Export failed')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -176,6 +250,17 @@ function SellerOrders() {
               Clear
             </button>
           )}
+
+          {/* Export to Excel */}
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={exporting || loading}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-green-300 bg-green-50 text-xs font-semibold text-green-700 hover:bg-green-100 disabled:opacity-50 transition"
+          >
+            <Download size={13} />
+            {exporting ? 'Exporting…' : 'Export Excel'}
+          </button>
         </div>
       </div>
 
