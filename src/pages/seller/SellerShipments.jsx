@@ -13,6 +13,8 @@
  *   → { success, data: Shipment }
  */
 import sellerService from '../../api/service/sellerService'
+import DateFilter from '../../components/seller/DateFilter'
+import { isInDateRange } from '../../utils/dateFilter'
 import { useEffect, useState } from 'react'
 import { Truck, Plus, ChevronDown, ChevronUp, X, Save } from 'lucide-react'
 
@@ -47,6 +49,8 @@ function SellerShipments() {
   const [shipments, setShipments] = useState([])
   const [loading,   setLoading]   = useState(true)
   const [error,     setError]     = useState('')
+  const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
+  const { datePreset, fromDate, toDate } = dateFilter
 
   /* expanded detail row */
   const [expanded, setExpanded] = useState(null)
@@ -95,22 +99,44 @@ function SellerShipments() {
     <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-sm text-red-600">{error}</div>
   )
 
+  const hasDateFilter = datePreset !== 'all' || Boolean(fromDate || toDate)
+  const invalidDateRange = Boolean(fromDate && toDate && fromDate > toDate)
+  const filteredShipments = shipments.filter(ship =>
+    isInDateRange(ship.createdAt, fromDate, toDate)
+  )
+
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold text-[#101A30]">Shipments</h2>
-        <span className="text-sm text-[#52647D]">{shipments.length} total</span>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-[#101A30]">Shipments</h2>
+          <span className="text-xs text-[#52647D]">{filteredShipments.length} total</span>
+        </div>
+        <DateFilter
+          datePreset={datePreset}
+          fromDate={fromDate}
+          toDate={toDate}
+          onChange={setDateFilter}
+        />
       </div>
 
-      {shipments.length === 0 ? (
+      {invalidDateRange && (
+        <div className="bg-red-50 border border-red-200 rounded-2xl p-3 text-sm text-red-600">
+          From date cannot be after To date.
+        </div>
+      )}
+
+      {filteredShipments.length === 0 ? (
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm py-16 text-center">
           <Truck size={40} className="mx-auto text-gray-300 mb-3" />
-          <p className="text-sm text-[#52647D]">No shipments yet.</p>
+          <p className="text-sm text-[#52647D]">
+            {hasDateFilter ? 'No shipments found for the selected date range.' : 'No shipments yet.'}
+          </p>
           <p className="text-xs text-[#52647D] mt-1">Shipments are created from Order Details when processing an order.</p>
         </div>
       ) : (
         <div className="space-y-3">
-          {shipments.map(ship => {
+          {filteredShipments.map(ship => {
             const isExpanded = expanded === ship.id
             const isUpdating = updating === ship.id
             const nextStatuses = NEXT_SHIP_STATUS[ship.status] || []

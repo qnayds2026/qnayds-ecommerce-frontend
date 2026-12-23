@@ -7,6 +7,7 @@
 import sellerService from '../../api/service/sellerService'
 import WhatsAppButton from '../../components/WhatsAppButton'
 import CallButton from '../../components/CallButton'
+import DateFilter from '../../components/seller/DateFilter'
 import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../../utils/whatsapp'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -23,6 +24,16 @@ const STATUS_COLOR = {
   REFUNDED:        'bg-gray-100    text-gray-600',
 }
 
+const STATUS_OPTIONS = [
+  'PENDING_PAYMENT',
+  'CONFIRMED',
+  'PROCESSING',
+  'SHIPPED',
+  'DELIVERED',
+  'CANCELLED',
+  'REFUNDED',
+]
+
 // NEW: payment status badge colors
 const PAYMENT_COLOR = {
   PENDING:  'bg-yellow-100 text-yellow-700',
@@ -33,66 +44,18 @@ function fmt(amount) {
   return `₹${Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
 }
 
-function toLocalDateString(date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function getPresetDateRange(preset) {
-  const today = new Date()
-  const start = new Date(today)
-
-  if (preset === 'today') {
-    const d = toLocalDateString(today)
-    return { fromDate: d, toDate: d }
-  }
-  if (preset === 'yesterday') {
-    start.setDate(today.getDate() - 1)
-    const d = toLocalDateString(start)
-    return { fromDate: d, toDate: d }
-  }
-  if (preset === 'last7') {
-    start.setDate(today.getDate() - 6)
-    return { fromDate: toLocalDateString(start), toDate: toLocalDateString(today) }
-  }
-  if (preset === 'last30') {
-    start.setDate(today.getDate() - 29)
-    return { fromDate: toLocalDateString(start), toDate: toLocalDateString(today) }
-  }
-  return { fromDate: '', toDate: '' }
-}
-
 function SellerOrders() {
   const [orders,     setOrders]     = useState([])
   const [pagination, setPagination] = useState({ page:1, limit:10, total:0, totalPages:1 })
   const [loading,    setLoading]    = useState(true)
   const [error,      setError]      = useState('')
   const [statusFilter, setStatusFilter] = useState('')
-  const [datePreset,   setDatePreset]   = useState('all')
-  const [fromDate,     setFromDate]     = useState('')
-  const [toDate,       setToDate]       = useState('')
+  const [dateFilter,   setDateFilter]   = useState({ datePreset: 'all', fromDate: '', toDate: '' })
+  const { datePreset, fromDate, toDate } = dateFilter
 
   useEffect(() => {
     fetchOrders(1)
   }, [statusFilter, datePreset, fromDate, toDate])
-
-  const handleDatePresetChange = (value) => {
-    setDatePreset(value)
-    if (value === 'custom') {
-      return
-    }
-    const range = getPresetDateRange(value)
-    setFromDate(range.fromDate)
-    setToDate(range.toDate)
-  }
-
-  const handleClearDateFilter = () => {
-    setDatePreset('all')
-    setFromDate('')
-    setToDate('')
-  }
 
   const fetchOrders = page => {
     if (fromDate && toDate && fromDate > toDate) {
@@ -129,53 +92,15 @@ function SellerOrders() {
           <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
             className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-[#2864F0]">
             <option value="">All Statuses</option>
-            {Object.keys(STATUS_COLOR).map(s => <option key={s} value={s}>{s}</option>)}
+            {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
 
-          <select
-            value={datePreset}
-            onChange={e => handleDatePresetChange(e.target.value)}
-            className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-[#2864F0]"
-          >
-            <option value="all">All Dates</option>
-            <option value="today">Today</option>
-            <option value="yesterday">Yesterday</option>
-            <option value="last7">Last 7 Days</option>
-            <option value="last30">Last 30 Days</option>
-            <option value="custom">Custom Range</option>
-          </select>
-
-          {datePreset === 'custom' && (
-            <>
-              <input
-                type="date"
-                value={fromDate}
-                max={toDate || undefined}
-                onChange={e => setFromDate(e.target.value)}
-                aria-label="From date"
-                className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-[#2864F0]"
-              />
-              <span className="text-xs text-[#52647D]">to</span>
-              <input
-                type="date"
-                value={toDate}
-                min={fromDate || undefined}
-                onChange={e => setToDate(e.target.value)}
-                aria-label="To date"
-                className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-[#2864F0]"
-              />
-            </>
-          )}
-
-          {hasDateFilter && (
-            <button
-              type="button"
-              onClick={handleClearDateFilter}
-              className="px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs font-medium text-[#52647D] hover:text-[#101A30] hover:bg-gray-50"
-            >
-              Clear
-            </button>
-          )}
+          <DateFilter
+            datePreset={datePreset}
+            fromDate={fromDate}
+            toDate={toDate}
+            onChange={setDateFilter}
+          />
         </div>
       </div>
 
@@ -190,7 +115,9 @@ function SellerOrders() {
           <div className="py-16 text-center">
             <ShoppingBag size={40} className="mx-auto text-gray-300 mb-3" />
             <p className="text-sm text-[#52647D]">
-              {hasDateFilter ? 'No orders found for the selected date range.' : 'No orders found.'}
+              {statusFilter || hasDateFilter
+                ? 'No orders found for the selected filters.'
+                : 'No orders found.'}
             </p>
           </div>
         ) : (

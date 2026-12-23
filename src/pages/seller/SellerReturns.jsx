@@ -9,6 +9,7 @@
  * PATCH /seller/returns/:returnId/received body: { note? }
  */
 import sellerService from '../../api/service/sellerService'
+import DateFilter from '../../components/seller/DateFilter'
 import { useEffect, useState } from 'react'
 import { RotateCcw, ChevronLeft, ChevronRight, CheckCircle, XCircle, Package } from 'lucide-react'
 
@@ -33,6 +34,8 @@ function SellerReturns() {
   const [loading,    setLoading]    = useState(true)
   const [error,      setError]      = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
+  const { datePreset, fromDate, toDate } = dateFilter
 
   /* modal: { type: 'approve'|'reject'|'received', id } */
   const [modal,       setModal]       = useState(null)
@@ -42,11 +45,26 @@ function SellerReturns() {
 
   const LIMIT = 10
 
-  useEffect(() => { fetchReturns(1) }, [statusFilter])
+  useEffect(() => { fetchReturns(1) }, [statusFilter, datePreset, fromDate, toDate])
 
   function fetchReturns(p) {
+    if (fromDate && toDate && fromDate > toDate) {
+      setError('From date cannot be after To date.')
+      setReturns([])
+      setTotal(0)
+      setPage(1)
+      setLoading(false)
+      return
+    }
     setLoading(true)
-    sellerService.listReturns({ page: p, limit: LIMIT, status: statusFilter || undefined })
+    setError('')
+    sellerService.listReturns({
+      page: p,
+      limit: LIMIT,
+      status: statusFilter || undefined,
+      fromDate: fromDate || undefined,
+      toDate: toDate || undefined,
+    })
       .then(res => {
         setReturns(res?.data?.items || [])
         setTotal(res?.data?.total  || 0)
@@ -98,16 +116,24 @@ function SellerReturns() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-bold text-[#101A30]">Return Requests</h2>
-        <select
-          value={statusFilter}
-          onChange={e => setStatusFilter(e.target.value)}
-          className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-[#2864F0]"
-        >
-          <option value="">All Statuses</option>
-          {ALL_STATUSES.map(s => (
-            <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={statusFilter}
+            onChange={e => setStatusFilter(e.target.value)}
+            className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-[#2864F0]"
+          >
+            <option value="">All Statuses</option>
+            {ALL_STATUSES.map(s => (
+              <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>
+            ))}
+          </select>
+          <DateFilter
+            datePreset={datePreset}
+            fromDate={fromDate}
+            toDate={toDate}
+            onChange={setDateFilter}
+          />
+        </div>
       </div>
 
       {error && (

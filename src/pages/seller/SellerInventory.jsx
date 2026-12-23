@@ -10,6 +10,8 @@
  *   → { success, data: { id, variantId, quantityAvailable, quantityReserved, updatedAt } }
  */
 import sellerService from '../../api/service/sellerService'
+import DateFilter from '../../components/seller/DateFilter'
+import { isInDateRange } from '../../utils/dateFilter'
 import { useEffect, useState } from 'react'
 import { Boxes, Search, Edit2, Save, X, AlertTriangle } from 'lucide-react'
 
@@ -18,6 +20,8 @@ function SellerInventory() {
   const [loading,  setLoading]  = useState(true)
   const [error,    setError]    = useState('')
   const [search,   setSearch]   = useState('')
+  const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
+  const { datePreset, fromDate, toDate } = dateFilter
 
   /* inline editor: { variantId, mode: 'delta'|'available', value, loading, error } */
   const [editing,  setEditing]  = useState(null)
@@ -31,16 +35,27 @@ function SellerInventory() {
 
   /* flatten all variants across all products */
   const allVariants = products.flatMap(p =>
-    (p.variants || []).map(v => ({ ...v, productName: p.name, productId: p.id, productStatus: p.status }))
+    (p.variants || []).map(v => ({
+      ...v,
+      productName: p.name,
+      productId: p.id,
+      productStatus: p.status,
+      productCreatedAt: p.createdAt,
+    }))
+  )
+
+  const invalidDateRange = Boolean(fromDate && toDate && fromDate > toDate)
+  const dateFiltered = allVariants.filter(v =>
+    isInDateRange(v.inventory?.updatedAt || v.productCreatedAt, fromDate, toDate)
   )
 
   const filtered = search.trim()
-    ? allVariants.filter(v =>
+    ? dateFiltered.filter(v =>
         v.productName.toLowerCase().includes(search.toLowerCase()) ||
         v.sku.toLowerCase().includes(search.toLowerCase()) ||
         (v.name || '').toLowerCase().includes(search.toLowerCase())
       )
-    : allVariants
+    : dateFiltered
 
   const lowStockCount = allVariants.filter(v => typeof v.inventory?.quantityAvailable === 'number' && v.inventory.quantityAvailable <= 5).length
 
@@ -90,17 +105,31 @@ function SellerInventory() {
           <h2 className="text-xl font-bold text-[#101A30]">Inventory</h2>
           <p className="text-sm text-[#52647D] mt-0.5">{allVariants.length} variant(s) across {products.length} product(s)</p>
         </div>
-        <div className="relative">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Search product, SKU…"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm bg-white outline-none focus:border-[#2864F0] w-56"
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search product, SKU…"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              className="pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm bg-white outline-none focus:border-[#2864F0] w-56"
+            />
+          </div>
+          <DateFilter
+            datePreset={datePreset}
+            fromDate={fromDate}
+            toDate={toDate}
+            onChange={setDateFilter}
           />
         </div>
       </div>
+
+      {invalidDateRange && (
+        <div className="bg-red-50 border border-red-200 rounded-2xl p-3 text-sm text-red-600">
+          From date cannot be after To date.
+        </div>
+      )}
 
       {/* Low stock alert */}
       {lowStockCount > 0 && (
