@@ -100,6 +100,8 @@ function AdminSellers() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [processingId, setProcessingId] = useState('')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
 
   // Seller details popup
   const [detailId, setDetailId] = useState('')
@@ -116,11 +118,13 @@ function AdminSellers() {
       try {
         setLoading(true)
         setError('')
-        const query = activeTab ? `?status=${activeTab}` : ''
+        const params = new URLSearchParams()
+        if (activeTab) params.set('status', activeTab)
+        if (fromDate) params.set('fromDate', fromDate)
+        if (toDate) params.set('toDate', toDate)
+        const query = params.toString() ? `?${params.toString()}` : ''
         const res = await apiRequest(`/sellers${query}`)
         if (!cancelled) {
-          // API returns data.sellers (array) and data.pagination
-          // Array.isArray keeps this safe if the old array format comes back
           const list = Array.isArray(res.data) ? res.data : res.data?.sellers
           setSellers(list || [])
         }
@@ -132,10 +136,8 @@ function AdminSellers() {
     }
 
     loadSellers()
-    return () => {
-      cancelled = true
-    }
-  }, [activeTab])
+    return () => { cancelled = true }
+  }, [activeTab, fromDate, toDate])
 
   // Load full details (GST, ID proof, address, history) when the popup opens
   useEffect(() => {
@@ -249,15 +251,12 @@ function AdminSellers() {
         Review seller applications and manage seller accounts.
       </p>
 
-      {/* Filter tabs */}
-      <div className="flex flex-wrap gap-2 mt-6">
+      {/* Filter tabs + Date range */}
+      <div className="flex flex-wrap items-center gap-2 mt-6">
         {tabs.map((tab) => (
           <button
             key={tab.label}
-            onClick={() => {
-              setMessage('')
-              setActiveTab(tab.value)
-            }}
+            onClick={() => { setMessage(''); setActiveTab(tab.value) }}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
               activeTab === tab.value
                 ? 'bg-[#2864F0] text-white'
@@ -267,6 +266,32 @@ function AdminSellers() {
             {tab.label}
           </button>
         ))}
+
+        <span className="text-xs text-[#52647D] font-medium ml-2">From</span>
+        <input
+          type="date"
+          value={fromDate}
+          max={toDate || undefined}
+          onChange={e => setFromDate(e.target.value)}
+          className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
+        />
+        <span className="text-xs text-[#52647D] font-medium">To</span>
+        <input
+          type="date"
+          value={toDate}
+          min={fromDate || undefined}
+          onChange={e => setToDate(e.target.value)}
+          className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
+        />
+        {(fromDate || toDate) && (
+          <button
+            type="button"
+            onClick={() => { setFromDate(''); setToDate('') }}
+            className="px-3 py-2 rounded-lg text-sm font-medium bg-white border border-gray-200 text-[#52647D] hover:bg-[#E4E4F2] transition"
+          >
+            Clear dates
+          </button>
+        )}
       </div>
 
       {message && (

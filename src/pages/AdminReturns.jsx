@@ -72,6 +72,8 @@ function AdminReturns() {
 
   const [statusFilter, setStatusFilter] = useState('')
   const [escalatedOnly, setEscalatedOnly] = useState(false)
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -100,17 +102,12 @@ function AdminReturns() {
         params.set('page', String(page))
         params.set('limit', String(PAGE_SIZE))
 
-        if (statusFilter) {
-          params.set('status', statusFilter)
-        }
+        if (statusFilter) params.set('status', statusFilter)
+        if (escalatedOnly) params.set('escalatedOnly', 'true')
+        if (fromDate) params.set('fromDate', fromDate)
+        if (toDate) params.set('toDate', toDate)
 
-        if (escalatedOnly) {
-          params.set('escalatedOnly', 'true')
-        }
-
-        const res = await apiRequest(
-          `/admin/returns?${params.toString()}`
-        )
+        const res = await apiRequest(`/admin/returns?${params.toString()}`)
 
         if (!cancelled) {
           setReturns(res.data?.items || [])
@@ -135,7 +132,7 @@ function AdminReturns() {
     return () => {
       cancelled = true
     }
-  }, [page, statusFilter, escalatedOnly, reloadKey])
+  }, [page, statusFilter, escalatedOnly, reloadKey, fromDate, toDate])
 
   // Open confirmation modal
   const openModal = (type, returnItem) => {
@@ -298,7 +295,6 @@ function AdminReturns() {
           className="px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] outline-none focus:border-[#2864F0]"
         >
           <option value="">All statuses</option>
-
           {statuses.map((status) => (
             <option key={status} value={status}>
               {formatStatus(status)}
@@ -307,19 +303,41 @@ function AdminReturns() {
         </select>
 
         <label className="flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] cursor-pointer">
-
           <input
             type="checkbox"
             checked={escalatedOnly}
-            onChange={(e) =>
-              handleEscalatedChange(e.target.checked)
-            }
+            onChange={(e) => handleEscalatedChange(e.target.checked)}
             className="accent-[#2864F0]"
           />
-
           Escalated only
-
         </label>
+
+        {/* Date range */}
+        <span className="text-xs text-[#52647D] font-medium">From</span>
+        <input
+          type="date"
+          value={fromDate}
+          max={toDate || undefined}
+          onChange={e => { setFromDate(e.target.value); setPage(1) }}
+          className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
+        />
+        <span className="text-xs text-[#52647D] font-medium">To</span>
+        <input
+          type="date"
+          value={toDate}
+          min={fromDate || undefined}
+          onChange={e => { setToDate(e.target.value); setPage(1) }}
+          className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
+        />
+        {(fromDate || toDate) && (
+          <button
+            type="button"
+            onClick={() => { setFromDate(''); setToDate(''); setPage(1) }}
+            className="px-3 py-2 rounded-lg text-sm font-medium bg-white border border-gray-200 text-[#52647D] hover:bg-[#E4E4F2] transition"
+          >
+            Clear dates
+          </button>
+        )}
 
       </div>
 
