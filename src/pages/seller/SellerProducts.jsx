@@ -5,6 +5,8 @@
  * DELETE /products/:id → soft-archive (status → ARCHIVED)
  */
 import sellerService from '../../api/service/sellerService'
+import DateFilter from '../../components/seller/DateFilter'
+import { isInDateRange } from '../../utils/dateFilter'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Package, Plus, Edit2, Archive, ArchiveRestore } from 'lucide-react'
@@ -24,6 +26,8 @@ function SellerProducts() {
   const [archiving,  setArchiving]  = useState(null)
   const [unarchiving,setUnarchiving]= useState(null)
   const [filter,    setFilter]    = useState('ALL')
+  const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
+  const { datePreset, fromDate, toDate } = dateFilter
 
   useEffect(() => {
     sellerService.listMyProducts()
@@ -58,12 +62,18 @@ function SellerProducts() {
     }
   }
 
+  const hasDateFilter = datePreset !== 'all' || Boolean(fromDate || toDate)
+  const invalidDateRange = Boolean(fromDate && toDate && fromDate > toDate)
+  const dateFilteredProducts = products.filter(p => isInDateRange(p.createdAt, fromDate, toDate))
+
   const statusCounts = ['ALL','ACTIVE','DRAFT','REJECTED','ARCHIVED'].reduce((acc, s) => {
-    acc[s] = s === 'ALL' ? products.length : products.filter(p => p.status === s).length
+    acc[s] = s === 'ALL' ? dateFilteredProducts.length : dateFilteredProducts.filter(p => p.status === s).length
     return acc
   }, {})
 
-  const filtered = filter === 'ALL' ? products : products.filter(p => p.status === filter)
+  const filtered = filter === 'ALL'
+    ? dateFilteredProducts
+    : dateFilteredProducts.filter(p => p.status === filter)
 
   if (loading) return (
     <div className="flex items-center justify-center min-h-[200px]">
@@ -89,29 +99,45 @@ function SellerProducts() {
         </button>
       </div>
 
-      {/* Filter tabs */}
-      <div className="flex gap-2 flex-wrap">
-        {Object.entries(statusCounts).map(([s, count]) => (
-          <button
-            key={s}
-            onClick={() => setFilter(s)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-              filter === s
-                ? 'bg-[#2864F0] text-white'
-                : 'bg-white border border-gray-200 text-[#52647D] hover:border-[#2864F0] hover:text-[#2864F0]'
-            }`}
-          >
-            {s} <span className="opacity-70">({count})</span>
-          </button>
-        ))}
+      {/* Filter tabs + Date filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-2 flex-wrap">
+          {Object.entries(statusCounts).map(([s, count]) => (
+            <button
+              key={s}
+              onClick={() => setFilter(s)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                filter === s
+                  ? 'bg-[#2864F0] text-white'
+                  : 'bg-white border border-gray-200 text-[#52647D] hover:border-[#2864F0] hover:text-[#2864F0]'
+              }`}
+            >
+              {s} <span className="opacity-70">({count})</span>
+            </button>
+          ))}
+        </div>
+        <DateFilter
+          datePreset={datePreset}
+          fromDate={fromDate}
+          toDate={toDate}
+          onChange={setDateFilter}
+        />
       </div>
+
+      {invalidDateRange && (
+        <div className="bg-red-50 border border-red-200 rounded-2xl p-3 text-sm text-red-600">
+          From date cannot be after To date.
+        </div>
+      )}
 
       {/* Table */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         {filtered.length === 0 ? (
           <div className="py-16 text-center">
             <Package size={40} className="mx-auto text-gray-300 mb-3" />
-            <p className="text-sm text-[#52647D]">No products found.</p>
+            <p className="text-sm text-[#52647D]">
+              {hasDateFilter ? 'No products found for the selected date range.' : 'No products found.'}
+            </p>
             <button
               onClick={() => navigate('/seller/products/new')}
               className="mt-4 inline-flex items-center gap-2 text-sm text-[#2864F0] font-semibold hover:underline"

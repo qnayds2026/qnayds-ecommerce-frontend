@@ -97,9 +97,15 @@ const sellerService = {
     sellerAxiosInstance.patch(SELLER_ENDPOINTS.UPDATE_SHIPMENT_STATUS(shipmentId), payload),
 
   // RETURNS
-  listReturns: ({ page = 1, limit = 10, status } = {}) =>
+  listReturns: ({ page = 1, limit = 10, status, fromDate, toDate } = {}) =>
     sellerAxiosInstance.get(SELLER_ENDPOINTS.SELLER_RETURNS, {
-      params: { page, limit, ...(status ? { status } : {}) },
+      params: {
+        page,
+        limit,
+        ...(status ? { status } : {}),
+        ...(fromDate ? { fromDate } : {}),
+        ...(toDate ? { toDate } : {}),
+      },
     }),
 
   approveReturn: (returnId, payload = {}) =>

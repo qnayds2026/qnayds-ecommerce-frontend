@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import sellerService from '../../api/service/sellerService'
+import DateFilter from '../../components/seller/DateFilter'
 import {
   IndianRupee, CreditCard, Clock, XCircle,
   CheckCircle2, ChevronRight, TrendingUp,
@@ -58,14 +59,29 @@ export default function SellerPayments() {
   const [filter,    setFilter]    = useState('All')
   const [search,    setSearch]    = useState('')
   const [page,      setPage]      = useState(1)
+  const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
+  const { datePreset, fromDate, toDate } = dateFilter
+  const invalidDateRange = Boolean(fromDate && toDate && fromDate > toDate)
 
   useEffect(() => {
+    if (invalidDateRange) {
+      setAllOrders([])
+      setLoading(false)
+      return
+    }
     setLoading(true)
-    sellerService.listOrders({ page: 1, limit: 100 })
+    setError('')
+    setPage(1)
+    sellerService.listOrders({
+      page: 1,
+      limit: 100,
+      ...(fromDate ? { fromDate } : {}),
+      ...(toDate ? { toDate } : {}),
+    })
       .then(res => setAllOrders(res?.data?.orders || []))
       .catch(err => setError(err.message))
       .finally(() => setLoading(false))
-  }, [])
+  }, [datePreset, fromDate, toDate, invalidDateRange])
 
   const PAID_STATUSES      = ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED']
   const PENDING_STATUSES   = ['PENDING_PAYMENT', 'PENDING']
@@ -123,10 +139,24 @@ export default function SellerPayments() {
     <div className="space-y-6">
 
       {/* Header */}
-      <div>
-        <h1 className="text-xl font-bold text-[#101A30]">Payments</h1>
-        <p className="text-sm text-[#52647D] mt-0.5">Track your revenue and order payment status</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-[#101A30]">Payments</h1>
+          <p className="text-sm text-[#52647D] mt-0.5">Track your revenue and order payment status</p>
+        </div>
+        <DateFilter
+          datePreset={datePreset}
+          fromDate={fromDate}
+          toDate={toDate}
+          onChange={setDateFilter}
+        />
       </div>
+
+      {invalidDateRange && (
+        <div className="bg-red-50 border border-red-200 text-red-600 rounded-2xl p-3 text-sm">
+          From date cannot be after To date.
+        </div>
+      )}
 
       {/* Summary cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
