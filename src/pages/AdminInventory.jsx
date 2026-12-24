@@ -1,6 +1,7 @@
 // File: src/pages/AdminInventory.jsx
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../services/api'
+import DateFilter from '../components/seller/DateFilter'
 
 const PAGE_SIZE = 10
 
@@ -23,8 +24,8 @@ function AdminInventory() {
   const [lowStockLimit, setLowStockLimit] = useState(5)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [fromDate, setFromDate] = useState('')
-  const [toDate, setToDate] = useState('')
+  const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
+  const { fromDate, toDate } = dateFilter
 
   // Load inventory whenever filter, search text or page changes
   useEffect(() => {
@@ -138,33 +139,12 @@ function AdminInventory() {
         </form>
 
         {/* Date range (filters by last updated date) */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs text-[#52647D] font-medium">Updated from</span>
-          <input
-            type="date"
-            value={fromDate}
-            max={toDate || undefined}
-            onChange={e => { setFromDate(e.target.value); setPage(1) }}
-            className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
-          />
-          <span className="text-xs text-[#52647D] font-medium">to</span>
-          <input
-            type="date"
-            value={toDate}
-            min={fromDate || undefined}
-            onChange={e => { setToDate(e.target.value); setPage(1) }}
-            className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
-          />
-          {(fromDate || toDate) && (
-            <button
-              type="button"
-              onClick={() => { setFromDate(''); setToDate(''); setPage(1) }}
-              className="px-3 py-2 rounded-lg text-sm font-medium bg-white border border-gray-200 text-[#52647D] hover:bg-[#E4E4F2] transition"
-            >
-              Clear dates
-            </button>
-          )}
-        </div>
+        <DateFilter
+          datePreset={dateFilter.datePreset}
+          fromDate={fromDate}
+          toDate={toDate}
+          onChange={setDateFilter}
+        />
       </div>
 
       {error && (

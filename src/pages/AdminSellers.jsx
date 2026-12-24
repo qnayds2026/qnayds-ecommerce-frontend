@@ -1,6 +1,7 @@
 // File: src/pages/AdminSellers.jsx
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../services/api'
+import DateFilter from '../components/seller/DateFilter'
 
 // Filter tabs (value '' means all sellers)
 const tabs = [
@@ -100,9 +101,8 @@ function AdminSellers() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [processingId, setProcessingId] = useState('')
-  const [fromDate, setFromDate] = useState('')
-  const [toDate, setToDate] = useState('')
-
+  const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
+  const { fromDate, toDate } = dateFilter
   // Seller details popup
   const [detailId, setDetailId] = useState('')
   const [detail, setDetail] = useState(null)
@@ -267,31 +267,12 @@ function AdminSellers() {
           </button>
         ))}
 
-        <span className="text-xs text-[#52647D] font-medium ml-2">From</span>
-        <input
-          type="date"
-          value={fromDate}
-          max={toDate || undefined}
-          onChange={e => setFromDate(e.target.value)}
-          className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
+        <DateFilter
+          datePreset={dateFilter.datePreset}
+          fromDate={fromDate}
+          toDate={toDate}
+          onChange={setDateFilter}
         />
-        <span className="text-xs text-[#52647D] font-medium">To</span>
-        <input
-          type="date"
-          value={toDate}
-          min={fromDate || undefined}
-          onChange={e => setToDate(e.target.value)}
-          className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
-        />
-        {(fromDate || toDate) && (
-          <button
-            type="button"
-            onClick={() => { setFromDate(''); setToDate('') }}
-            className="px-3 py-2 rounded-lg text-sm font-medium bg-white border border-gray-200 text-[#52647D] hover:bg-[#E4E4F2] transition"
-          >
-            Clear dates
-          </button>
-        )}
       </div>
 
       {message && (
