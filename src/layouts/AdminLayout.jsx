@@ -78,10 +78,10 @@ function AdminLayout() {
         />
       )}
 
-      {/* Sidebar: slides in on mobile, always visible on desktop */}
+      {/* Sidebar: always fixed to viewport */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#101A30] text-white flex flex-col shrink-0 overflow-y-auto transform transition-transform duration-200 lg:static lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#101A30] text-white flex flex-col overflow-y-auto transform transition-transform duration-200 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
         <div className="flex items-start justify-between">
@@ -133,7 +133,7 @@ function AdminLayout() {
       </aside>
 
       {/* Main area */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col lg:ml-64">
         <header className="bg-white px-4 sm:px-8 py-4 flex items-center justify-between shadow-sm">
           <div className="flex items-center gap-3">
             <button
