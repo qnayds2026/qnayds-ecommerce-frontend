@@ -5,9 +5,10 @@ const SELLER_ENDPOINTS = {
   CREATE_PROFILE:  '/sellers',
   GET_MY_PROFILE:  '/sellers/me',
 
-  MY_PRODUCTS:     '/products/mine',
-  PRODUCTS:        '/products',
-  PRODUCT:         (id)        => `/products/${id}`,
+  MY_PRODUCTS:               '/products/mine',
+  PRODUCTS:                  '/products',
+  PRODUCT:                   (id) => `/products/${id}`,
+  DELETE_PRODUCT_PERMANENT:  (id) => `/products/${id}/permanent`,
 
   ADD_VARIANT:     (productId) => `/products/${productId}/variants`,
   UPDATE_VARIANT:  (id)        => `/variants/${id}`,
