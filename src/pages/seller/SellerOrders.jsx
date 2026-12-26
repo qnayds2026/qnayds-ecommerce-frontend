@@ -7,11 +7,10 @@
 import sellerService from '../../api/service/sellerService'
 import WhatsAppButton from '../../components/WhatsAppButton'
 import CallButton from '../../components/CallButton'
-import DateFilter from '../../components/seller/DateFilter'
 import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../../utils/whatsapp'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ShoppingBag, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ShoppingBag, ChevronLeft, ChevronRight, Download } from 'lucide-react'
 
 const STATUS_COLOR = {
   PENDING_PAYMENT: 'bg-gray-100    text-gray-600',
@@ -24,16 +23,6 @@ const STATUS_COLOR = {
   REFUNDED:        'bg-gray-100    text-gray-600',
 }
 
-const STATUS_OPTIONS = [
-  'PENDING_PAYMENT',
-  'CONFIRMED',
-  'PROCESSING',
-  'SHIPPED',
-  'DELIVERED',
-  'CANCELLED',
-  'REFUNDED',
-]
-
 // NEW: payment status badge colors
 const PAYMENT_COLOR = {
   PENDING:  'bg-yellow-100 text-yellow-700',
@@ -44,18 +33,111 @@ function fmt(amount) {
   return `₹${Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
 }
 
+function exportToExcel(orders, filters) {
+  const headers = ['Order ID', 'Date', 'Customer Name', 'Phone', 'Items', 'Amount (₹)', 'Payment Method', 'Payment Status', 'Order Status', 'Type']
+
+  const rows = orders.map(o => {
+    const payment = o.order?.payments?.[0]
+    return [
+      '#' + o.id.slice(-8).toUpperCase(),
+      new Date(o.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+      o.order?.deliveryName || '',
+      o.order?.deliveryPhone || '',
+      o.items?.length ?? 0,
+      Number(o.totalAmount).toFixed(2),
+      payment?.method || '—',
+      payment?.status || '—',
+      o.status,
+      o.order?.resellerId ? 'Reseller' : 'Direct',
+    ]
+  })
+
+  // Build CSV content (Excel opens CSV fine)
+  const escape = val => {
+    const str = String(val)
+    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+      return `"${str.replace(/"/g, '""')}"`
+    }
+    return str
+  }
+
+  const csvLines = [headers, ...rows].map(row => row.map(escape).join(','))
+  const csvContent = '\uFEFF' + csvLines.join('\n') // BOM for Excel UTF-8
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  const statusPart = filters.status || 'all-statuses'
+  const datePart = filters.fromDate && filters.toDate
+    ? `${filters.fromDate}_to_${filters.toDate}`
+    : filters.fromDate || filters.toDate || 'all-dates'
+  link.href = url
+  link.download = `orders_${statusPart}_${datePart}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+function toLocalDateString(date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function getPresetDateRange(preset) {
+  const today = new Date()
+  const start = new Date(today)
+
+  if (preset === 'today') {
+    const d = toLocalDateString(today)
+    return { fromDate: d, toDate: d }
+  }
+  if (preset === 'yesterday') {
+    start.setDate(today.getDate() - 1)
+    const d = toLocalDateString(start)
+    return { fromDate: d, toDate: d }
+  }
+  if (preset === 'last7') {
+    start.setDate(today.getDate() - 6)
+    return { fromDate: toLocalDateString(start), toDate: toLocalDateString(today) }
+  }
+  if (preset === 'last30') {
+    start.setDate(today.getDate() - 29)
+    return { fromDate: toLocalDateString(start), toDate: toLocalDateString(today) }
+  }
+  return { fromDate: '', toDate: '' }
+}
+
 function SellerOrders() {
   const [orders,     setOrders]     = useState([])
   const [pagination, setPagination] = useState({ page:1, limit:10, total:0, totalPages:1 })
   const [loading,    setLoading]    = useState(true)
   const [error,      setError]      = useState('')
   const [statusFilter, setStatusFilter] = useState('')
-  const [dateFilter,   setDateFilter]   = useState({ datePreset: 'all', fromDate: '', toDate: '' })
-  const { datePreset, fromDate, toDate } = dateFilter
+  const [datePreset,   setDatePreset]   = useState('all')
+  const [fromDate,     setFromDate]     = useState('')
+  const [toDate,       setToDate]       = useState('')
+  const [exporting,    setExporting]    = useState(false)
 
   useEffect(() => {
     fetchOrders(1)
   }, [statusFilter, datePreset, fromDate, toDate])
+
+  const handleDatePresetChange = (value) => {
+    setDatePreset(value)
+    if (value === 'custom') {
+      return
+    }
+    const range = getPresetDateRange(value)
+    setFromDate(range.fromDate)
+    setToDate(range.toDate)
+  }
+
+  const handleClearDateFilter = () => {
+    setDatePreset('all')
+    setFromDate('')
+    setToDate('')
+  }
 
   const fetchOrders = page => {
     if (fromDate && toDate && fromDate > toDate) {
@@ -84,6 +166,35 @@ function SellerOrders() {
 
   const hasDateFilter = datePreset !== 'all' || Boolean(fromDate || toDate)
 
+  const handleExport = async () => {
+    setExporting(true)
+    try {
+      // Backend max limit is 100 — fetch all pages and combine
+      let allOrders = []
+      let page = 1
+      const limit = 100
+      while (true) {
+        const res = await sellerService.listOrders({
+          page,
+          limit,
+          ...(statusFilter ? { status: statusFilter } : {}),
+          ...(fromDate ? { fromDate } : {}),
+          ...(toDate ? { toDate } : {}),
+        })
+        const batch = res?.data?.orders || []
+        allOrders = [...allOrders, ...batch]
+        const { totalPages } = res?.data?.pagination || {}
+        if (page >= (totalPages || 1)) break
+        page++
+      }
+      exportToExcel(allOrders, { status: statusFilter, fromDate, toDate })
+    } catch (err) {
+      setError(err.message || 'Export failed')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -92,15 +203,64 @@ function SellerOrders() {
           <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
             className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-[#2864F0]">
             <option value="">All Statuses</option>
-            {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+            {Object.keys(STATUS_COLOR).map(s => <option key={s} value={s}>{s}</option>)}
           </select>
 
-          <DateFilter
-            datePreset={datePreset}
-            fromDate={fromDate}
-            toDate={toDate}
-            onChange={setDateFilter}
-          />
+          <select
+            value={datePreset}
+            onChange={e => handleDatePresetChange(e.target.value)}
+            className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-[#2864F0]"
+          >
+            <option value="all">All Dates</option>
+            <option value="today">Today</option>
+            <option value="yesterday">Yesterday</option>
+            <option value="last7">Last 7 Days</option>
+            <option value="last30">Last 30 Days</option>
+            <option value="custom">Custom Range</option>
+          </select>
+
+          {datePreset === 'custom' && (
+            <>
+              <input
+                type="date"
+                value={fromDate}
+                max={toDate || undefined}
+                onChange={e => setFromDate(e.target.value)}
+                aria-label="From date"
+                className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-[#2864F0]"
+              />
+              <span className="text-xs text-[#52647D]">to</span>
+              <input
+                type="date"
+                value={toDate}
+                min={fromDate || undefined}
+                onChange={e => setToDate(e.target.value)}
+                aria-label="To date"
+                className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-[#2864F0]"
+              />
+            </>
+          )}
+
+          {hasDateFilter && (
+            <button
+              type="button"
+              onClick={handleClearDateFilter}
+              className="px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs font-medium text-[#52647D] hover:text-[#101A30] hover:bg-gray-50"
+            >
+              Clear
+            </button>
+          )}
+
+          {/* Export to Excel */}
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={exporting || loading}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-green-300 bg-green-50 text-xs font-semibold text-green-700 hover:bg-green-100 disabled:opacity-50 transition"
+          >
+            <Download size={13} />
+            {exporting ? 'Exporting…' : 'Export Excel'}
+          </button>
         </div>
       </div>
 
@@ -115,9 +275,7 @@ function SellerOrders() {
           <div className="py-16 text-center">
             <ShoppingBag size={40} className="mx-auto text-gray-300 mb-3" />
             <p className="text-sm text-[#52647D]">
-              {statusFilter || hasDateFilter
-                ? 'No orders found for the selected filters.'
-                : 'No orders found.'}
+              {hasDateFilter ? 'No orders found for the selected date range.' : 'No orders found.'}
             </p>
           </div>
         ) : (

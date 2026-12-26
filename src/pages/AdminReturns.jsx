@@ -13,6 +13,7 @@ import {
   BadgeCheck,
   AlertTriangle,
 } from 'lucide-react'
+import DateFilter from '../components/seller/DateFilter'
 
 const PAGE_SIZE = 10
 
@@ -72,6 +73,9 @@ function AdminReturns() {
 
   const [statusFilter, setStatusFilter] = useState('')
   const [escalatedOnly, setEscalatedOnly] = useState(false)
+  const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
+  const { fromDate, toDate } = dateFilter
+  
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -100,17 +104,12 @@ function AdminReturns() {
         params.set('page', String(page))
         params.set('limit', String(PAGE_SIZE))
 
-        if (statusFilter) {
-          params.set('status', statusFilter)
-        }
+        if (statusFilter) params.set('status', statusFilter)
+        if (escalatedOnly) params.set('escalatedOnly', 'true')
+        if (fromDate) params.set('fromDate', fromDate)
+        if (toDate) params.set('toDate', toDate)
 
-        if (escalatedOnly) {
-          params.set('escalatedOnly', 'true')
-        }
-
-        const res = await apiRequest(
-          `/admin/returns?${params.toString()}`
-        )
+        const res = await apiRequest(`/admin/returns?${params.toString()}`)
 
         if (!cancelled) {
           setReturns(res.data?.items || [])
@@ -135,7 +134,7 @@ function AdminReturns() {
     return () => {
       cancelled = true
     }
-  }, [page, statusFilter, escalatedOnly, reloadKey])
+  }, [page, statusFilter, escalatedOnly, reloadKey, fromDate, toDate])
 
   // Open confirmation modal
   const openModal = (type, returnItem) => {
@@ -298,7 +297,6 @@ function AdminReturns() {
           className="px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] outline-none focus:border-[#2864F0]"
         >
           <option value="">All statuses</option>
-
           {statuses.map((status) => (
             <option key={status} value={status}>
               {formatStatus(status)}
@@ -307,19 +305,22 @@ function AdminReturns() {
         </select>
 
         <label className="flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] cursor-pointer">
-
           <input
             type="checkbox"
             checked={escalatedOnly}
-            onChange={(e) =>
-              handleEscalatedChange(e.target.checked)
-            }
+            onChange={(e) => handleEscalatedChange(e.target.checked)}
             className="accent-[#2864F0]"
           />
-
           Escalated only
-
         </label>
+
+        {/* Date range */}
+        <DateFilter
+          datePreset={dateFilter.datePreset}
+          fromDate={fromDate}
+          toDate={toDate}
+          onChange={(val) => { setDateFilter(val); setPage(1) }}
+        />
 
       </div>
 

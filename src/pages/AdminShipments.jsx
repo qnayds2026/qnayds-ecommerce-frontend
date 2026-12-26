@@ -2,6 +2,8 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiRequest } from '../services/api'
+import { Download } from 'lucide-react'
+import DateFilter from '../components/seller/DateFilter'
 
 const tabs = [
   { value: '', label: 'All' },
@@ -51,6 +53,52 @@ function formatDate(value) {
   })
 }
 
+function exportShipmentsToExcel(shipments, filters) {
+  const headers = [
+    'Order #', 'Customer Name', 'Customer Email', 'Seller',
+    'Items', 'Carrier', 'Tracking Number', 'Tracking URL',
+    'Status', 'Shipped Date', 'Expected Delivery'
+  ]
+
+  const rows = shipments.map(s => {
+    const customer = s.sellerOrder?.order?.user
+    const seller = s.sellerOrder?.seller
+    const items = (s.sellerOrder?.items || [])
+      .map(it => `${it.productName} x${it.quantity}`).join(' | ')
+    return [
+      s.sellerOrder?.order?.orderNumber || '—',
+      customer?.name || '—',
+      customer?.email || '—',
+      seller?.shopName || '—',
+      items || '—',
+      s.carrierName || '—',
+      s.trackingNumber || '—',
+      s.trackingUrl || '—',
+      (s.status || '').replace(/_/g, ' '),
+      s.shippedAt ? new Date(s.shippedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—',
+      s.estimatedDeliveryAt ? new Date(s.estimatedDeliveryAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—',
+    ]
+  })
+
+  const escape = val => {
+    const str = String(val)
+    if (str.includes(',') || str.includes('"') || str.includes('\n')) return `"${str.replace(/"/g, '""')}"`
+    return str
+  }
+
+  const csvLines = [headers, ...rows].map(row => row.map(escape).join(','))
+  const csvContent = '\uFEFF' + csvLines.join('\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  const statusPart = filters.status ? filters.status.replace(/_/g, '-').toLowerCase() : 'all'
+  const searchPart = filters.search ? `_${filters.search.replace(/\s+/g, '-')}` : ''
+  link.href = url
+  link.download = `shipments_${statusPart}${searchPart}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 function AdminShipments() {
   const [activeTab, setActiveTab] = useState('')
   const [searchInput, setSearchInput] = useState('')
@@ -64,6 +112,10 @@ function AdminShipments() {
   const [processingId, setProcessingId] = useState('')
   const [expandedId, setExpandedId] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  const [exporting, setExporting] = useState(false)
+  const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
+  const { fromDate, toDate } = dateFilter
+  
 
   useEffect(() => {
     let cancelled = false
@@ -77,6 +129,8 @@ function AdminShipments() {
         params.set('limit', String(PAGE_SIZE))
         if (activeTab) params.set('status', activeTab)
         if (search) params.set('search', search)
+        if (fromDate) params.set('fromDate', fromDate)
+        if (toDate) params.set('toDate', toDate)
 
         const res = await apiRequest(`/admin/shipments?${params.toString()}`)
         if (!cancelled) {
@@ -91,10 +145,8 @@ function AdminShipments() {
     }
 
     load()
-    return () => {
-      cancelled = true
-    }
-  }, [activeTab, search, page, reloadKey])
+    return () => { cancelled = true }
+  }, [activeTab, search, page, reloadKey, fromDate, toDate])
 
   const handleTabChange = (value) => {
     setMessage('')
@@ -143,12 +195,53 @@ function AdminShipments() {
     }
   }
 
+  const handleExport = async () => {
+    setExporting(true)
+    setError('')
+    try {
+      let all = []
+      let pg = 1
+      while (true) {
+        const params = new URLSearchParams()
+        params.set('page', String(pg))
+        params.set('limit', '50')
+        if (activeTab) params.set('status', activeTab)
+        if (search) params.set('search', search)
+        if (fromDate) params.set('fromDate', fromDate)
+        if (toDate) params.set('toDate', toDate)
+        const res = await apiRequest(`/admin/shipments?${params.toString()}`)
+        const batch = res.data?.shipments || []
+        all = [...all, ...batch]
+        const totalPages = res.data?.pagination?.totalPages || 1
+        if (pg >= totalPages) break
+        pg++
+      }
+      exportShipmentsToExcel(all, { status: activeTab, search })
+    } catch (err) {
+      setError(err.message || 'Export failed')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <div>
-      <h2 className="text-2xl font-bold text-[#101A30]">Shipping</h2>
-      <p className="text-sm text-[#52647D] mt-1">
-        Track and update shipments. ({pagination.total} total)
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold text-[#101A30]">Shipping</h2>
+          <p className="text-sm text-[#52647D] mt-1">
+            Track and update shipments. ({pagination.total} total)
+          </p>
+        </div>
+        <button
+          onClick={handleExport}
+          disabled={exporting || loading}
+          className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold border border-green-300 bg-green-50 text-green-700 hover:bg-green-100 disabled:opacity-50 transition"
+        >
+          <Download size={15} />
+          {exporting ? 'Exporting…' : 'Export Excel'}
+        </button>
+      </div>
 
       <div className="flex flex-wrap gap-2 mt-6">
         {tabs.map((tab) => (
@@ -166,30 +259,40 @@ function AdminShipments() {
         ))}
       </div>
 
-      <form onSubmit={handleSearchSubmit} className="flex gap-2 mt-4">
-        <input
-          type="text"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="Search by tracking number, carrier or order number"
-          className="w-full max-w-sm px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
-        />
-        <button
-          type="submit"
-          className="px-4 py-2 rounded-lg text-sm font-medium bg-[#2864F0] text-white hover:bg-[#2878C8] transition"
-        >
-          Search
-        </button>
-        {search && (
+      {/* Search box + Date filter */}
+      <div className="flex flex-wrap items-end gap-2 mt-4">
+        <form onSubmit={handleSearchSubmit} className="flex gap-2">
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search by tracking number, carrier or order number"
+            className="w-full max-w-sm px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
+          />
           <button
-            type="button"
-            onClick={handleClearSearch}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-white text-[#101A30] hover:bg-[#E4E4F2] transition"
+            type="submit"
+            className="px-4 py-2 rounded-lg text-sm font-medium bg-[#2864F0] text-white hover:bg-[#2878C8] transition"
           >
-            Clear
+            Search
           </button>
-        )}
-      </form>
+          {search && (
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              className="px-4 py-2 rounded-lg text-sm font-medium bg-white text-[#101A30] hover:bg-[#E4E4F2] transition"
+            >
+              Clear
+            </button>
+          )}
+        </form>
+
+        <DateFilter
+          datePreset={dateFilter.datePreset}
+          fromDate={fromDate}
+          toDate={toDate}
+          onChange={(val) => { setDateFilter(val); setPage(1) }}
+        />
+      </div>
 
       {message && (
         <div className="mt-5 rounded-lg bg-green-50 border border-green-200 text-green-700 px-4 py-3 text-sm">

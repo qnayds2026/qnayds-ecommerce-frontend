@@ -1,6 +1,8 @@
 // File: src/pages/AdminOrders.jsx
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../services/api'
+import { Download } from 'lucide-react'
+import DateFilter from '../components/seller/DateFilter'
 
 // Status filter tabs (value '' means all orders)
 const tabs = [
@@ -69,6 +71,52 @@ function getPendingCodPayment(order) {
   )
 }
 
+function exportOrdersToExcel(orders, filters) {
+  const headers = [
+    'Order #', 'Date', 'Customer Name', 'Customer Email',
+    'Seller(s)', 'Items', 'Amount (₹)', 'Payment Method',
+    'Payment Status', 'Order Status', 'Type'
+  ]
+
+  const rows = orders.map(order => {
+    const payment = (order.payments || [])[0] || null
+    const itemCount = (order.orderItems || []).reduce((sum, i) => sum + (i.quantity || 0), 0)
+    const sellers = (order.sellerOrders || [])
+      .map(so => so.seller?.shopName).filter(Boolean)
+    return [
+      order.orderNumber || '',
+      order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—',
+      order.user?.name || '',
+      order.user?.email || '',
+      [...new Set(sellers)].join(' | ') || '—',
+      itemCount,
+      Number(order.totalAmount || 0).toFixed(2),
+      payment?.method || '—',
+      payment?.status || '—',
+      order.status || '',
+      order.resellerId ? 'Reseller' : 'Direct',
+    ]
+  })
+
+  const escape = val => {
+    const str = String(val)
+    if (str.includes(',') || str.includes('"') || str.includes('\n')) return `"${str.replace(/"/g, '""')}"`
+    return str
+  }
+
+  const csvLines = [headers, ...rows].map(row => row.map(escape).join(','))
+  const csvContent = '\uFEFF' + csvLines.join('\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  const statusPart = filters.status || 'all'
+  const searchPart = filters.search ? `_${filters.search.replace(/\s+/g, '-')}` : ''
+  link.href = url
+  link.download = `admin_orders_${statusPart}${searchPart}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 function AdminOrders() {
   const [activeTab, setActiveTab] = useState('')
   const [searchInput, setSearchInput] = useState('')
@@ -81,10 +129,11 @@ function AdminOrders() {
   const [successMessage, setSuccessMessage] = useState('')
   // Payment id that is currently being marked as collected
   const [collectingId, setCollectingId] = useState('')
-  // Change this number to reload the list
   const [reloadKey, setReloadKey] = useState(0)
+  const [exporting, setExporting] = useState(false)
+  const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
+  const { fromDate, toDate } = dateFilter
 
-  // Load orders whenever status tab, search text, page or reloadKey changes
   useEffect(() => {
     let cancelled = false
 
@@ -98,10 +147,11 @@ function AdminOrders() {
         params.set('limit', String(PAGE_SIZE))
         if (activeTab) params.set('status', activeTab)
         if (search) params.set('search', search)
+        if (fromDate) params.set('startDate', fromDate)
+        if (toDate) params.set('endDate', toDate)
 
         const res = await apiRequest(`/admin/orders?${params.toString()}`)
         if (!cancelled) {
-          // This API returns data.orders and data.pagination
           setOrders(res.data?.orders || [])
           setPagination(res.data?.pagination || { page: 1, totalPages: 1, total: 0 })
         }
@@ -113,10 +163,8 @@ function AdminOrders() {
     }
 
     loadOrders()
-    return () => {
-      cancelled = true
-    }
-  }, [activeTab, search, page, reloadKey])
+    return () => { cancelled = true }
+  }, [activeTab, search, page, reloadKey, fromDate, toDate])
 
   const handleTabChange = (value) => {
     setActiveTab(value)
@@ -161,12 +209,53 @@ function AdminOrders() {
     }
   }
 
+  const handleExport = async () => {
+    setExporting(true)
+    setError('')
+    try {
+      let allOrders = []
+      let pg = 1
+      while (true) {
+        const params = new URLSearchParams()
+        params.set('page', String(pg))
+        params.set('limit', '50')
+        if (activeTab) params.set('status', activeTab)
+        if (search) params.set('search', search)
+        if (fromDate) params.set('startDate', fromDate)
+        if (toDate) params.set('endDate', toDate)
+        const res = await apiRequest(`/admin/orders?${params.toString()}`)
+        const batch = res.data?.orders || []
+        allOrders = [...allOrders, ...batch]
+        const totalPages = res.data?.pagination?.totalPages || 1
+        if (pg >= totalPages) break
+        pg++
+      }
+      exportOrdersToExcel(allOrders, { status: activeTab, search })
+    } catch (err) {
+      setError(err.message || 'Export failed')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <div>
-      <h2 className="text-2xl font-bold text-[#101A30]">Orders</h2>
-      <p className="text-sm text-[#52647D] mt-1">
-        View all customer orders. ({pagination.total} total)
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold text-[#101A30]">Orders</h2>
+          <p className="text-sm text-[#52647D] mt-1">
+            View all customer orders. ({pagination.total} total)
+          </p>
+        </div>
+        <button
+          onClick={handleExport}
+          disabled={exporting || loading}
+          className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold border border-green-300 bg-green-50 text-green-700 hover:bg-green-100 disabled:opacity-50 transition"
+        >
+          <Download size={15} />
+          {exporting ? 'Exporting…' : 'Export Excel'}
+        </button>
+      </div>
 
       {/* Status tabs */}
       <div className="flex flex-wrap gap-2 mt-6">
@@ -185,31 +274,41 @@ function AdminOrders() {
         ))}
       </div>
 
-      {/* Search box */}
-      <form onSubmit={handleSearchSubmit} className="flex gap-2 mt-4">
-        <input
-          type="text"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="Search orders"
-          className="w-full max-w-sm px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
-        />
-        <button
-          type="submit"
-          className="px-4 py-2 rounded-lg text-sm font-medium bg-[#2864F0] text-white hover:bg-[#2878C8] transition"
-        >
-          Search
-        </button>
-        {search && (
+      {/* Search box + Date filter */}
+      <div className="flex flex-wrap items-end gap-2 mt-4">
+        <form onSubmit={handleSearchSubmit} className="flex gap-2">
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search orders"
+            className="w-full max-w-sm px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
+          />
           <button
-            type="button"
-            onClick={handleClearSearch}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-white text-[#101A30] hover:bg-[#E4E4F2] transition"
+            type="submit"
+            className="px-4 py-2 rounded-lg text-sm font-medium bg-[#2864F0] text-white hover:bg-[#2878C8] transition"
           >
-            Clear
+            Search
           </button>
-        )}
-      </form>
+          {search && (
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              className="px-4 py-2 rounded-lg text-sm font-medium bg-white text-[#101A30] hover:bg-[#E4E4F2] transition"
+            >
+              Clear
+            </button>
+          )}
+        </form>
+
+        {/* Date range */}
+        <DateFilter
+          datePreset={dateFilter.datePreset}
+          fromDate={fromDate}
+          toDate={toDate}
+          onChange={setDateFilter}
+        />
+      </div>
 
       {error && (
         <div className="mt-5 rounded-lg bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm">

@@ -1,6 +1,7 @@
 // File: src/pages/AdminUsers.jsx
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../services/api'
+import DateFilter from '../components/seller/DateFilter'
 
 // Role filter tabs. Customers tab uses the admin customers API (block / unblock).
 const tabs = [
@@ -43,6 +44,9 @@ function AdminUsers() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [processingId, setProcessingId] = useState('')
+  const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
+  const { fromDate, toDate } = dateFilter
+  
 
   const isCustomerTab = activeTab === 'CUSTOMER'
 
@@ -59,9 +63,10 @@ function AdminUsers() {
         params.set('page', String(page))
         params.set('limit', String(PAGE_SIZE))
         if (search) params.set('search', search)
+        if (fromDate) params.set('fromDate', fromDate)
+        if (toDate) params.set('toDate', toDate)
 
         if (isCustomerTab) {
-          // Admin customers API: data.customers + data.pagination
           const res = await apiRequest(`/admin/customers?${params.toString()}`)
           if (!cancelled) {
             setUsers(res.data?.customers || [])
@@ -86,7 +91,7 @@ function AdminUsers() {
     return () => {
       cancelled = true
     }
-  }, [activeTab, search, page, isCustomerTab])
+  }, [activeTab, search, page, isCustomerTab, fromDate, toDate])
 
   const handleTabChange = (value) => {
     setMessage('')
@@ -176,31 +181,40 @@ function AdminUsers() {
         </p>
       )}
 
-      {/* Search box */}
-      <form onSubmit={handleSearchSubmit} className="flex gap-2 mt-4">
-        <input
-          type="text"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="Search by name or email"
-          className="w-full max-w-sm px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
-        />
-        <button
-          type="submit"
-          className="px-4 py-2 rounded-lg text-sm font-medium bg-[#2864F0] text-white hover:bg-[#2878C8] transition"
-        >
-          Search
-        </button>
-        {search && (
+      {/* Search box + Date filter */}
+      <div className="flex flex-wrap items-end gap-2 mt-4">
+        <form onSubmit={handleSearchSubmit} className="flex gap-2">
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search by name or email"
+            className="w-full max-w-sm px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
+          />
           <button
-            type="button"
-            onClick={handleClearSearch}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-white text-[#101A30] hover:bg-[#E4E4F2] transition"
+            type="submit"
+            className="px-4 py-2 rounded-lg text-sm font-medium bg-[#2864F0] text-white hover:bg-[#2878C8] transition"
           >
-            Clear
+            Search
           </button>
-        )}
-      </form>
+          {search && (
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              className="px-4 py-2 rounded-lg text-sm font-medium bg-white text-[#101A30] hover:bg-[#E4E4F2] transition"
+            >
+              Clear
+            </button>
+          )}
+        </form>
+
+        <DateFilter
+          datePreset={dateFilter.datePreset}
+          fromDate={fromDate}
+          toDate={toDate}
+          onChange={(val) => { setDateFilter(val); setPage(1) }}
+        />
+      </div>
 
       {message && (
         <div className="mt-5 rounded-lg bg-green-50 border border-green-200 text-green-700 px-4 py-3 text-sm">

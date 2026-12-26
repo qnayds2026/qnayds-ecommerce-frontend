@@ -1,6 +1,8 @@
 // File: src/pages/AdminProducts.jsx
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../services/api'
+import { Download } from 'lucide-react'
+import DateFilter from '../components/seller/DateFilter'
 
 // Status filter tabs (value '' means all products)
 const tabs = [
@@ -54,6 +56,40 @@ function formatDate(value) {
 
 
 
+function exportProductsToExcel(products, filters) {
+  const headers = ['Product Name', 'Brand', 'Seller', 'Category', 'Status', 'Resellable', 'Created']
+
+  const rows = products.map(p => [
+    p.name || '',
+    p.brand || '—',
+    p.seller?.shopName || '—',
+    p.category?.name || '—',
+    p.status,
+    p.isResellable ? 'Yes' : 'No',
+    p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—',
+  ])
+
+  const escape = val => {
+    const str = String(val)
+    if (str.includes(',') || str.includes('"') || str.includes('\n')) return `"${str.replace(/"/g, '""')}"`
+    return str
+  }
+
+  const csvLines = [headers, ...rows].map(row => row.map(escape).join(','))
+  const csvContent = '\uFEFF' + csvLines.join('\n')
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  const statusPart = filters.status || 'all'
+  const searchPart = filters.search ? `_${filters.search.replace(/\s+/g, '-')}` : ''
+  const datePart = filters.fromDate && filters.toDate ? `_${filters.fromDate}_to_${filters.toDate}` : filters.fromDate ? `_from_${filters.fromDate}` : filters.toDate ? `_to_${filters.toDate}` : ''
+  link.href = url
+  link.download = `products_${statusPart}${searchPart}${datePart}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 function AdminProducts() {
   const [activeTab, setActiveTab] = useState('')
   const [searchInput, setSearchInput] = useState('')
@@ -64,10 +100,12 @@ function AdminProducts() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [busyId, setBusyId] = useState(null) // product id currently being updated
-  const [refreshKey, setRefreshKey] = useState(0) // change this to reload the list
+  const [busyId, setBusyId] = useState(null)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [exporting, setExporting] = useState(false)
+  const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
+  const { fromDate, toDate } = dateFilter
 
-  // Load products whenever status tab, search text, page or refreshKey changes
   useEffect(() => {
     let cancelled = false
 
@@ -81,10 +119,11 @@ function AdminProducts() {
         params.set('limit', String(PAGE_SIZE))
         if (activeTab) params.set('status', activeTab)
         if (search) params.set('search', search)
+        if (fromDate) params.set('fromDate', fromDate)
+        if (toDate) params.set('toDate', toDate)
 
         const res = await apiRequest(`/admin/products?${params.toString()}`)
         if (!cancelled) {
-          // This API returns data.products and data.pagination
           setProducts(res.data?.products || [])
           setPagination(res.data?.pagination || { page: 1, totalPages: 1, total: 0 })
         }
@@ -96,10 +135,8 @@ function AdminProducts() {
     }
 
     loadProducts()
-    return () => {
-      cancelled = true
-    }
-  }, [activeTab, search, page, refreshKey])
+    return () => { cancelled = true }
+  }, [activeTab, search, page, refreshKey, fromDate, toDate])
 
   const handleTabChange = (value) => {
     setActiveTab(value)
@@ -184,12 +221,53 @@ function AdminProducts() {
     }
   }
 
+  const handleExport = async () => {
+    setExporting(true)
+    setError('')
+    try {
+      let allProducts = []
+      let pg = 1
+      while (true) {
+        const params = new URLSearchParams()
+        params.set('page', String(pg))
+        params.set('limit', '50')
+        if (activeTab) params.set('status', activeTab)
+        if (search) params.set('search', search)
+        if (fromDate) params.set('fromDate', fromDate)
+        if (toDate) params.set('toDate', toDate)
+        const res = await apiRequest(`/admin/products?${params.toString()}`)
+        const batch = res.data?.products || []
+        allProducts = [...allProducts, ...batch]
+        const totalPages = res.data?.pagination?.totalPages || 1
+        if (pg >= totalPages) break
+        pg++
+      }
+      exportProductsToExcel(allProducts, { status: activeTab, search, fromDate, toDate })
+    } catch (err) {
+      setError(err.message || 'Export failed')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <div>
-      <h2 className="text-2xl font-bold text-[#101A30]">Products</h2>
-      <p className="text-sm text-[#52647D] mt-1">
-        Review and manage products from every seller. ({pagination.total} total)
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold text-[#101A30]">Products</h2>
+          <p className="text-sm text-[#52647D] mt-1">
+            Review and manage products from every seller. ({pagination.total} total)
+          </p>
+        </div>
+        <button
+          onClick={handleExport}
+          disabled={exporting || loading}
+          className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold border border-green-300 bg-green-50 text-green-700 hover:bg-green-100 disabled:opacity-50 transition"
+        >
+          <Download size={15} />
+          {exporting ? 'Exporting…' : 'Export Excel'}
+        </button>
+      </div>
 
       {/* Status tabs */}
       <div className="flex flex-wrap gap-2 mt-6">
@@ -208,31 +286,40 @@ function AdminProducts() {
         ))}
       </div>
 
-      {/* Search box */}
-      <form onSubmit={handleSearchSubmit} className="flex gap-2 mt-4">
-        <input
-          type="text"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="Search by product name or brand"
-          className="w-full max-w-sm px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
-        />
-        <button
-          type="submit"
-          className="px-4 py-2 rounded-lg text-sm font-medium bg-[#2864F0] text-white hover:bg-[#2878C8] transition"
-        >
-          Search
-        </button>
-        {search && (
+      {/* Search box + Date filter */}
+      <div className="flex flex-wrap items-end gap-2 mt-4">
+        <form onSubmit={handleSearchSubmit} className="flex gap-2">
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search by product name or brand"
+            className="w-full max-w-sm px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
+          />
           <button
-            type="button"
-            onClick={handleClearSearch}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-white text-[#101A30] hover:bg-[#E4E4F2] transition"
+            type="submit"
+            className="px-4 py-2 rounded-lg text-sm font-medium bg-[#2864F0] text-white hover:bg-[#2878C8] transition"
           >
-            Clear
+            Search
           </button>
-        )}
-      </form>
+          {search && (
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              className="px-4 py-2 rounded-lg text-sm font-medium bg-white text-[#101A30] hover:bg-[#E4E4F2] transition"
+            >
+              Clear
+            </button>
+          )}
+        </form>
+
+        <DateFilter
+          datePreset={dateFilter.datePreset}
+          fromDate={fromDate}
+          toDate={toDate}
+          onChange={(val) => { setDateFilter(val); setPage(1) }}
+        />
+      </div>
 
       {success && (
         <div className="mt-5 rounded-lg bg-green-50 border border-green-200 text-green-700 px-4 py-3 text-sm">

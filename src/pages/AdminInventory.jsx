@@ -1,6 +1,7 @@
 // File: src/pages/AdminInventory.jsx
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../services/api'
+import DateFilter from '../components/seller/DateFilter'
 
 const PAGE_SIZE = 10
 
@@ -23,6 +24,8 @@ function AdminInventory() {
   const [lowStockLimit, setLowStockLimit] = useState(5)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
+  const { fromDate, toDate } = dateFilter
 
   // Load inventory whenever filter, search text or page changes
   useEffect(() => {
@@ -38,6 +41,8 @@ function AdminInventory() {
         params.set('limit', String(PAGE_SIZE))
         if (lowStockOnly) params.set('lowStock', 'true')
         if (search) params.set('search', search)
+        if (fromDate) params.set('fromDate', fromDate)
+        if (toDate) params.set('toDate', toDate)
 
         const res = await apiRequest(`/inventory/admin/all?${params.toString()}`)
         if (!cancelled) {
@@ -56,7 +61,7 @@ function AdminInventory() {
     return () => {
       cancelled = true
     }
-  }, [lowStockOnly, search, page])
+  }, [lowStockOnly, search, page, fromDate, toDate])
 
   const handleFilterChange = (value) => {
     setLowStockOnly(value)
@@ -106,31 +111,41 @@ function AdminInventory() {
         </button>
       </div>
 
-      {/* Search box */}
-      <form onSubmit={handleSearchSubmit} className="flex gap-2 mt-4">
-        <input
-          type="text"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="Search by product name, variant or SKU"
-          className="w-full max-w-sm px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
-        />
-        <button
-          type="submit"
-          className="px-4 py-2 rounded-lg text-sm font-medium bg-[#2864F0] text-white hover:bg-[#2878C8] transition"
-        >
-          Search
-        </button>
-        {search && (
+      {/* Search box + Date filter */}
+      <div className="flex flex-wrap items-end gap-2 mt-4">
+        <form onSubmit={handleSearchSubmit} className="flex gap-2">
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search by product name, variant or SKU"
+            className="w-full max-w-sm px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm text-[#101A30] focus:outline-none focus:border-[#2864F0]"
+          />
           <button
-            type="button"
-            onClick={handleClearSearch}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-white text-[#101A30] hover:bg-[#E4E4F2] transition"
+            type="submit"
+            className="px-4 py-2 rounded-lg text-sm font-medium bg-[#2864F0] text-white hover:bg-[#2878C8] transition"
           >
-            Clear
+            Search
           </button>
-        )}
-      </form>
+          {search && (
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              className="px-4 py-2 rounded-lg text-sm font-medium bg-white text-[#101A30] hover:bg-[#E4E4F2] transition"
+            >
+              Clear
+            </button>
+          )}
+        </form>
+
+        {/* Date range (filters by last updated date) */}
+        <DateFilter
+          datePreset={dateFilter.datePreset}
+          fromDate={fromDate}
+          toDate={toDate}
+          onChange={setDateFilter}
+        />
+      </div>
 
       {error && (
         <div className="mt-5 rounded-lg bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm">

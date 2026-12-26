@@ -1,6 +1,7 @@
 // File: src/pages/AdminSellers.jsx
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../services/api'
+import DateFilter from '../components/seller/DateFilter'
 
 // Filter tabs (value '' means all sellers)
 const tabs = [
@@ -100,7 +101,8 @@ function AdminSellers() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [processingId, setProcessingId] = useState('')
-
+  const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
+  const { fromDate, toDate } = dateFilter
   // Seller details popup
   const [detailId, setDetailId] = useState('')
   const [detail, setDetail] = useState(null)
@@ -116,11 +118,13 @@ function AdminSellers() {
       try {
         setLoading(true)
         setError('')
-        const query = activeTab ? `?status=${activeTab}` : ''
+        const params = new URLSearchParams()
+        if (activeTab) params.set('status', activeTab)
+        if (fromDate) params.set('fromDate', fromDate)
+        if (toDate) params.set('toDate', toDate)
+        const query = params.toString() ? `?${params.toString()}` : ''
         const res = await apiRequest(`/sellers${query}`)
         if (!cancelled) {
-          // API returns data.sellers (array) and data.pagination
-          // Array.isArray keeps this safe if the old array format comes back
           const list = Array.isArray(res.data) ? res.data : res.data?.sellers
           setSellers(list || [])
         }
@@ -132,10 +136,8 @@ function AdminSellers() {
     }
 
     loadSellers()
-    return () => {
-      cancelled = true
-    }
-  }, [activeTab])
+    return () => { cancelled = true }
+  }, [activeTab, fromDate, toDate])
 
   // Load full details (GST, ID proof, address, history) when the popup opens
   useEffect(() => {
@@ -249,15 +251,12 @@ function AdminSellers() {
         Review seller applications and manage seller accounts.
       </p>
 
-      {/* Filter tabs */}
-      <div className="flex flex-wrap gap-2 mt-6">
+      {/* Filter tabs + Date range */}
+      <div className="flex flex-wrap items-center gap-2 mt-6">
         {tabs.map((tab) => (
           <button
             key={tab.label}
-            onClick={() => {
-              setMessage('')
-              setActiveTab(tab.value)
-            }}
+            onClick={() => { setMessage(''); setActiveTab(tab.value) }}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
               activeTab === tab.value
                 ? 'bg-[#2864F0] text-white'
@@ -267,6 +266,13 @@ function AdminSellers() {
             {tab.label}
           </button>
         ))}
+
+        <DateFilter
+          datePreset={dateFilter.datePreset}
+          fromDate={fromDate}
+          toDate={toDate}
+          onChange={setDateFilter}
+        />
       </div>
 
       {message && (
