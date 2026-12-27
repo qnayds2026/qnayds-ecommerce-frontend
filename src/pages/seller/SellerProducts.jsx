@@ -9,7 +9,7 @@ import DateFilter from '../../components/seller/DateFilter'
 import { isInDateRange } from '../../utils/dateFilter'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Package, Plus, Edit2, Archive, ArchiveRestore } from 'lucide-react'
+import { Package, Plus, Edit2, Archive, ArchiveRestore, Trash2 } from 'lucide-react'
 
 const STATUS_COLOR = {
   ACTIVE:   'bg-green-100  text-green-700',
@@ -25,6 +25,7 @@ function SellerProducts() {
   const [error,     setError]     = useState('')
   const [archiving,  setArchiving]  = useState(null)
   const [unarchiving,setUnarchiving]= useState(null)
+  const [deleting,   setDeleting]   = useState(null)
   const [filter,    setFilter]    = useState('ALL')
   const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
   const { datePreset, fromDate, toDate } = dateFilter
@@ -59,6 +60,22 @@ function SellerProducts() {
       alert(err.message)
     } finally {
       setUnarchiving(null)
+    }
+  }
+
+  const handleDelete = async (product) => {
+    const ok = window.confirm(
+      `Permanently delete "${product.name}"?\n\nAny existing order history (name, price, invoice) will be kept, but the product photo & link will no longer appear on old orders.\nThis cannot be undone.`
+    )
+    if (!ok) return
+    setDeleting(product.id)
+    try {
+      await sellerService.deleteProductPermanent(product.id)
+      setProducts(prev => prev.filter(p => p.id !== product.id))
+    } catch (err) {
+      alert(err.message)
+    } finally {
+      setDeleting(null)
     }
   }
 
@@ -226,6 +243,14 @@ function SellerProducts() {
                               <ArchiveRestore size={16} />
                             </button>
                           )}
+                          <button
+                            onClick={() => handleDelete(p)}
+                            disabled={deleting === p.id}
+                            className="p-1.5 text-gray-400 hover:text-red-600 rounded-lg hover:bg-red-50 disabled:opacity-50"
+                            title="Delete permanently"
+                          >
+                            <Trash2 size={16} />
+                          </button>
                         </div>
                       </td>
                     </tr>

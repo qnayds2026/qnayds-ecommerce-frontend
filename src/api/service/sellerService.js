@@ -30,6 +30,9 @@ const sellerService = {
   archiveProduct: (id) =>
     sellerAxiosInstance.delete(SELLER_ENDPOINTS.PRODUCT(id)),
 
+  deleteProductPermanent: (id) =>
+    sellerAxiosInstance.delete(SELLER_ENDPOINTS.DELETE_PRODUCT_PERMANENT(id)),
+
   // VARIANTS
   addVariant: (productId, payload) =>
     sellerAxiosInstance.post(SELLER_ENDPOINTS.ADD_VARIANT(productId), payload),

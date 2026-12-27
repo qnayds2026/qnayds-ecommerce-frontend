@@ -305,6 +305,7 @@ function SellerAddProduct() {
   const [brand,       setBrand]       = useState('')
   const [slug,        setSlug]        = useState('')
   const [description, setDescription] = useState('')
+  const [sellerNote,  setSellerNote]  = useState('')
 
   /* lists */
   const [variants,     setVariants]    = useState([])
@@ -335,6 +336,7 @@ function SellerAddProduct() {
       setBrand(p.brand || '')
       setSlug(p.slug || '')
       setDescription(p.description || '')
+      setSellerNote(p.sellerNote || '')
       setVariants(p.variants || [])
       setImages(p.images || [])
     }
@@ -357,6 +359,11 @@ function SellerAddProduct() {
       if (brand)       payload.brand       = brand
       if (slug)        payload.slug        = slug
       if (description) payload.description = description
+      if (isEdit) {
+        payload.sellerNote = sellerNote.trim() || null
+      } else if (sellerNote.trim()) {
+        payload.sellerNote = sellerNote.trim()
+      }
 
       if (isEdit) {
         await sellerService.updateProduct(productId, payload)
@@ -501,6 +508,17 @@ const handleMakeMain = async (imgId) => {
             rows={4} maxLength={5000} placeholder="Describe your product…"
             className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-[#2864F0] focus:ring-2 focus:ring-[#2864F0]/10 resize-none" />
           <p className="text-xs text-right text-[#52647D] mt-1">{description.length}/5000</p>
+        </div>
+
+        <div>
+          <label className="block text-sm font-semibold text-[#101A30] mb-1.5">
+            Product Highlights <span className="text-xs text-[#52647D] font-normal">(optional)</span>
+          </label>
+          <textarea value={sellerNote} onChange={e => setSellerNote(e.target.value)}
+            rows={3} maxLength={1000}
+            placeholder="List key features, fabric quality, fit, or care tips (one per line)…"
+            className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-[#2864F0] focus:ring-2 focus:ring-[#2864F0]/10 resize-none" />
+          <p className="text-xs text-right text-[#52647D] mt-1">{sellerNote.length}/1000</p>
         </div>
 
         <button type="submit" disabled={loading}

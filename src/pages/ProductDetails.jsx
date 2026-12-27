@@ -437,8 +437,20 @@ function ProductDetails() {
           </div>
         </div>
 
-        {/* Reviews */}
+        {/* Product Highlights & Reviews */}
         <div className="bg-white rounded-2xl p-6 md:p-8 mt-6">
+          {product.sellerNote && (
+            <div className="mb-6 pb-6 border-b border-gray-100">
+              <div className="rounded-xl border border-blue-100 bg-[#F8FAFF] p-4">
+                <h2 className="text-sm font-semibold text-[#101A30] mb-1">
+                  Product Highlights
+                </h2>
+                <p className="text-sm text-[#52647D] whitespace-pre-line">
+                  {product.sellerNote}
+                </p>
+              </div>
+            </div>
+          )}
           <ReviewSection productId={id} />
         </div>
 
