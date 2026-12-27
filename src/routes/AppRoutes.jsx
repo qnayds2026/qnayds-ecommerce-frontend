@@ -9,6 +9,7 @@ import AdminLayout from '../layouts/AdminLayout'
 
 // Guards
 import ProtectedRoute from '../components/ProtectedRoute'
+import PublicRoute from '../components/PublicRoute'
 import { RouteFallbackSkeleton } from '../components/Skeleton'
 
 // Public / Customer pages
@@ -127,9 +128,11 @@ function AppRoutes() {
             </Route>
           </Route>
 
-          {/* Auth pages */}
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
+          {/* Auth pages — redirect away if already logged in */}
+          <Route element={<PublicRoute />}>
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+          </Route>
 
         </Routes>
       </Suspense>
