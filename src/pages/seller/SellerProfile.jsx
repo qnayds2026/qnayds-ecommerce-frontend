@@ -35,7 +35,19 @@ function SellerProfile() {
 
   /* create form */
   const [showCreate,    setShowCreate]    = useState(false)
-  const [createForm,    setCreateForm]    = useState({ shopName: '', description: '' })
+  const [createForm,    setCreateForm]    = useState({
+    shopName: '',
+    description: '',
+    gstNumber: '',
+    idProofType: 'PAN',
+    idProofNumber: '',
+    addressLine1: '',
+    addressLine2: '',
+    city: '',
+    state: '',
+    postalCode: '',
+    country: 'India',
+  })
   const [createLoading, setCreateLoading] = useState(false)
   const [createError,   setCreateError]   = useState('')
 
@@ -93,8 +105,17 @@ function SellerProfile() {
     setCreateError('')
     try {
       await sellerService.createProfile({
-        shopName:    createForm.shopName,
-        description: createForm.description || undefined,
+        shopName:      createForm.shopName.trim(),
+        description:   createForm.description.trim() || undefined,
+        gstNumber:     createForm.gstNumber.trim().toUpperCase() || undefined,
+        idProofType:   createForm.idProofType,
+        idProofNumber: createForm.idProofNumber.trim().toUpperCase().replace(/[\s-]/g, ''),
+        addressLine1:  createForm.addressLine1.trim(),
+        addressLine2:  createForm.addressLine2.trim() || undefined,
+        city:          createForm.city.trim(),
+        state:         createForm.state.trim(),
+        postalCode:    createForm.postalCode.trim(),
+        country:       createForm.country.trim() || 'India',
       })
       setShowCreate(false)
       fetchProfile()
@@ -161,11 +182,123 @@ function SellerProfile() {
               <textarea
                 value={createForm.description}
                 onChange={e => setCreateForm(f => ({ ...f, description: e.target.value }))}
-                rows={4} maxLength={1000}
+                rows={3} maxLength={1000}
                 placeholder="Tell customers about your shop…"
                 className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-[#2864F0] focus:ring-2 focus:ring-[#2864F0]/10 resize-none"
               />
               <p className="text-xs text-right text-[#52647D] mt-1">{createForm.description.length}/1000</p>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-[#101A30] mb-1.5">GST Number (optional)</label>
+              <input
+                type="text"
+                value={createForm.gstNumber}
+                onChange={e => setCreateForm(f => ({ ...f, gstNumber: e.target.value }))}
+                maxLength={15}
+                placeholder="e.g. 22AAAAA0000A1Z5"
+                className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm uppercase outline-none focus:border-[#2864F0] focus:ring-2 focus:ring-[#2864F0]/10"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-semibold text-[#101A30] mb-1.5">
+                  ID Proof Type <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={createForm.idProofType}
+                  onChange={e => setCreateForm(f => ({ ...f, idProofType: e.target.value }))}
+                  required
+                  className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white outline-none focus:border-[#2864F0] focus:ring-2 focus:ring-[#2864F0]/10"
+                >
+                  <option value="PAN">PAN Card</option>
+                  <option value="AADHAAR">Aadhaar</option>
+                  <option value="VOTER_ID">Voter ID</option>
+                  <option value="DRIVING_LICENCE">Driving Licence</option>
+                  <option value="PASSPORT">Passport</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-[#101A30] mb-1.5">
+                  ID Proof Number <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={createForm.idProofNumber}
+                  onChange={e => setCreateForm(f => ({ ...f, idProofNumber: e.target.value }))}
+                  required
+                  placeholder={
+                    createForm.idProofType === 'PAN' ? 'ABCDE1234F' :
+                    createForm.idProofType === 'AADHAAR' ? '12-digit Aadhaar' :
+                    'Enter ID number'
+                  }
+                  className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm uppercase outline-none focus:border-[#2864F0] focus:ring-2 focus:ring-[#2864F0]/10"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-[#101A30] mb-1.5">
+                Address Line 1 <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={createForm.addressLine1}
+                onChange={e => setCreateForm(f => ({ ...f, addressLine1: e.target.value }))}
+                required minLength={3} maxLength={200}
+                placeholder="Building / Street address"
+                className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-[#2864F0] focus:ring-2 focus:ring-[#2864F0]/10"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-[#101A30] mb-1.5">Address Line 2 (optional)</label>
+              <input
+                type="text"
+                value={createForm.addressLine2}
+                onChange={e => setCreateForm(f => ({ ...f, addressLine2: e.target.value }))}
+                maxLength={200}
+                placeholder="Landmark / Area"
+                className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-[#2864F0] focus:ring-2 focus:ring-[#2864F0]/10"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm font-semibold text-[#101A30] mb-1.5">
+                  City <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={createForm.city}
+                  onChange={e => setCreateForm(f => ({ ...f, city: e.target.value }))}
+                  required minLength={2} maxLength={100}
+                  placeholder="City"
+                  className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-[#2864F0] focus:ring-2 focus:ring-[#2864F0]/10"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-[#101A30] mb-1.5">
+                  State <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={createForm.state}
+                  onChange={e => setCreateForm(f => ({ ...f, state: e.target.value }))}
+                  required minLength={2} maxLength={100}
+                  placeholder="State"
+                  className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-[#2864F0] focus:ring-2 focus:ring-[#2864F0]/10"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-[#101A30] mb-1.5">
+                  PIN Code <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={createForm.postalCode}
+                  onChange={e => setCreateForm(f => ({ ...f, postalCode: e.target.value.replace(/\D/g, '').slice(0, 6) }))}
+                  required pattern="[1-9][0-9]{5}" maxLength={6}
+                  placeholder="6-digit PIN"
+                  className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-[#2864F0] focus:ring-2 focus:ring-[#2864F0]/10"
+                />
+              </div>
             </div>
             <div className="flex gap-3">
               <button type="submit" disabled={createLoading}

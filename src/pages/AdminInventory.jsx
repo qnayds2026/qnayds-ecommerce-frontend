@@ -143,7 +143,7 @@ function AdminInventory() {
           datePreset={dateFilter.datePreset}
           fromDate={fromDate}
           toDate={toDate}
-          onChange={setDateFilter}
+          onChange={(val) => { setDateFilter(val); setPage(1) }}
         />
       </div>
 

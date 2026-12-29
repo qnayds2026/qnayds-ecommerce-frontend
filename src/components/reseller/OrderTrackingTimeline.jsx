@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { apiRequest } from '../../services/api'
 import { InlineRowsSkeleton } from '../Skeleton'
 import {
@@ -170,40 +170,35 @@ export default function OrderTrackingTimeline({ order }) {
         {ORDER_LIFECYCLE.map((step) => {
           const done = stepDone(step.key)
           const date = stepDate(step.key)
-          const isOutForDelivery = step.key === 'SHIPPED' && outForDelivery
           return (
-            <li key={step.key} className="pl-6 relative">
-              <span className={dot(done)} />
-              <p
-                className={`font-medium ${
-                  done ? 'text-[#101A30]' : 'text-gray-400'
-                }`}
-              >
-                {step.label}
-                {isOutForDelivery && (
-                  <span className="ml-2 text-xs text-[#2864F0]">
-                    Out for delivery
-                  </span>
-                )}
-              </p>
-              {done && date && (
-                <p className="text-xs text-[#52647D] mt-0.5">
-                  {formatDateTime(date)}
+            <Fragment key={step.key}>
+              <li className="pl-6 relative">
+                <span className={dot(done)} />
+                <p
+                  className={`font-medium ${
+                    done ? 'text-[#101A30]' : 'text-gray-400'
+                  }`}
+                >
+                  {step.label}
                 </p>
+                {done && date && (
+                  <p className="text-xs text-[#52647D] mt-0.5">
+                    {formatDateTime(date)}
+                  </p>
+                )}
+              </li>
+              {step.key === 'SHIPPED' && outForDelivery && !delivered && (
+                <li className="pl-6 relative">
+                  <span className={dot(true, 'bg-[#2864F0]')} />
+                  <p className="font-medium text-[#101A30]">Out for delivery</p>
+                  <p className="text-xs text-[#52647D] mt-0.5">
+                    Your item is out for delivery
+                  </p>
+                </li>
               )}
-            </li>
+            </Fragment>
           )
         })}
-
-        {outForDelivery && !delivered && (
-          <li className="pl-6 relative">
-            <span className={dot(true, 'bg-[#2864F0]')} />
-            <p className="font-medium text-[#101A30]">Out for delivery</p>
-            <p className="text-xs text-[#52647D] mt-0.5">
-              Your item is out for delivery
-            </p>
-          </li>
-        )}
 
         {terminal && (
           <li className="pl-6 relative">

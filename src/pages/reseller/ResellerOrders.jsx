@@ -130,15 +130,15 @@ export default function ResellerOrders() {
               You don't have an approved reseller profile yet
             </h2>
             <p className="text-sm text-[#52647D] mt-2 max-w-sm mx-auto">
-              Apply to become a reseller from your account page. Once your
+              Apply to become a reseller from the Reseller Hub. Once your
               profile is approved by QNAYDS, you can start placing reselling
               orders and tracking your earnings here.
             </p>
             <Link
-              to="/customer"
+              to="/reseller"
               className="inline-block mt-5 bg-purple-600 text-white px-6 py-3 rounded-lg text-sm font-semibold hover:bg-purple-700"
             >
-              Go to My Account
+              Go to Reseller Hub
             </Link>
           </div>
         )}
@@ -208,8 +208,8 @@ export default function ResellerOrders() {
 
                   {/* Items */}
                   <div className="space-y-1 mb-3">
-                    {items.map((item) => (
-                      <div key={item.id || item.variantName} className="flex items-center justify-between gap-3 text-sm">
+                    {items.map((item, idx) => (
+                      <div key={item.id || `${item.productName}-${item.variantName || 'default'}-${idx}`} className="flex items-center justify-between gap-3 text-sm">
                         <div className="min-w-0">
                           <span className="text-[#101A30] font-medium truncate block">
                             {item.productName}
