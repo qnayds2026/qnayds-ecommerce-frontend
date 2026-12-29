@@ -96,6 +96,8 @@ function Row({ label, children }) {
 
 function AdminSellers() {
   const [activeTab, setActiveTab] = useState('PENDING')
+  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 })
   const [sellers, setSellers] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -119,6 +121,8 @@ function AdminSellers() {
         setLoading(true)
         setError('')
         const params = new URLSearchParams()
+        params.set('page', String(page))
+        params.set('limit', '20')
         if (activeTab) params.set('status', activeTab)
         if (fromDate) params.set('fromDate', fromDate)
         if (toDate) params.set('toDate', toDate)
@@ -127,6 +131,7 @@ function AdminSellers() {
         if (!cancelled) {
           const list = Array.isArray(res.data) ? res.data : res.data?.sellers
           setSellers(list || [])
+          setPagination(res.data?.pagination || { page: 1, limit: 20, total: (list || []).length, totalPages: 1 })
         }
       } catch (err) {
         if (!cancelled) setError(err.message || 'Something went wrong')
@@ -137,7 +142,7 @@ function AdminSellers() {
 
     loadSellers()
     return () => { cancelled = true }
-  }, [activeTab, fromDate, toDate])
+  }, [activeTab, fromDate, toDate, page])
 
   // Load full details (GST, ID proof, address, history) when the popup opens
   useEffect(() => {
@@ -256,7 +261,7 @@ function AdminSellers() {
         {tabs.map((tab) => (
           <button
             key={tab.label}
-            onClick={() => { setMessage(''); setActiveTab(tab.value) }}
+            onClick={() => { setMessage(''); setActiveTab(tab.value); setPage(1) }}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
               activeTab === tab.value
                 ? 'bg-[#2864F0] text-white'
@@ -271,7 +276,7 @@ function AdminSellers() {
           datePreset={dateFilter.datePreset}
           fromDate={fromDate}
           toDate={toDate}
-          onChange={setDateFilter}
+          onChange={(val) => { setDateFilter(val); setPage(1) }}
         />
       </div>
 
@@ -361,6 +366,31 @@ function AdminSellers() {
           </table>
         )}
       </div>
+
+      {/* Pagination */}
+      {!loading && pagination.totalPages > 1 && (
+        <div className="flex items-center justify-between mt-4">
+          <p className="text-sm text-[#52647D]">
+            Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
+          </p>
+          <div className="flex gap-2">
+            <button
+              disabled={page <= 1}
+              onClick={() => setPage((p) => p - 1)}
+              className="px-4 py-2 rounded-lg text-sm font-medium bg-white text-[#101A30] hover:bg-[#E4E4F2] transition disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              disabled={page >= pagination.totalPages}
+              onClick={() => setPage((p) => p + 1)}
+              className="px-4 py-2 rounded-lg text-sm font-medium bg-[#2864F0] text-white hover:bg-[#2878C8] transition disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Seller details popup */}
       {detailId && (

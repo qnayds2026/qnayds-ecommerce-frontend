@@ -31,7 +31,7 @@ const SHIPMENT_STATUS_COLOR = {
 
 /* allowed next statuses per current status */
 const NEXT_SHIP_STATUS = {
-  READY_TO_SHIP:    ['PACKED', 'SHIPPED'],
+  READY_TO_SHIP:    ['PACKED'],
   PACKED:           ['SHIPPED'],
   SHIPPED:          ['IN_TRANSIT', 'DELIVERY_FAILED'],
   IN_TRANSIT:       ['OUT_FOR_DELIVERY', 'DELIVERY_FAILED', 'RETURN_TO_ORIGIN'],

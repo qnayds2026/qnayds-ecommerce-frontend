@@ -20,8 +20,8 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Truck, Package, MapPin, Clock, CreditCard, Phone, ShieldCheck, Store } from 'lucide-react'
 
 const STATUS_COLOR = {
-  PENDING:    'bg-yellow-100 text-yellow-700',
-  CONFIRMED:  'bg-blue-100   text-blue-700',
+  PENDING_PAYMENT: 'bg-yellow-100 text-yellow-700',
+  CONFIRMED:       'bg-blue-100   text-blue-700',
   PROCESSING: 'bg-purple-100 text-purple-700',
   SHIPPED:    'bg-indigo-100 text-indigo-700',
   DELIVERED:  'bg-green-100  text-green-700',
@@ -40,7 +40,6 @@ const STATUS_COLOR = {
 */
 const NEXT_STATUS = {
   PENDING_PAYMENT: ['CONFIRMED', 'CANCELLED'],
-  PENDING:         ['CONFIRMED', 'CANCELLED'],
   CONFIRMED:       ['PROCESSING', 'CANCELLED'],
   PROCESSING:      ['CANCELLED'],
   SHIPPED:         ['DELIVERED'],
@@ -283,7 +282,7 @@ function SellerOrderDetails() {
                 </div>
               ) : canShip ? (
                 <div className="space-y-3">
-                  <p className="text-sm text-[#52647D]">Order is in {order.status}. Add tracking details to mark it as Shipped.</p>
+                  <p className="text-sm text-[#52647D]">Order is in {order.status}. Add tracking details to create a shipment (it starts as Ready to Ship; update it to Shipped from Shipments after packing).</p>
                   {!showShipForm ? (
                     <button onClick={() => setShowShipForm(true)}
                       className="flex items-center gap-2 bg-[#2864F0] text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-[#2878C8]">

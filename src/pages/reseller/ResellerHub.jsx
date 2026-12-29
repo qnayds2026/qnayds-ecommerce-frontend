@@ -106,7 +106,7 @@ function ApplyForm({ onSuccess }) {
       const body = { displayName: displayName.trim() }
       if (phone.trim()) body.phone = phone.trim()
       const profile = await applyResellerProfile(body)
-      setCachedResellerStatus('approved')
+      setCachedResellerStatus(profile?.status === 'APPROVED' ? 'approved' : 'none')
       onSuccess(profile)
     } catch (err) {
       setApiError(err?.message || 'Could not submit application')
@@ -285,10 +285,16 @@ function SharePanel({ productId, productName, share, onShareCreated }) {
   const [margin, setMargin] = useState(share?.margin ? String(parseFloat(share.margin)) : '')
 
   const ensureShare = async () => {
+    const trimmed = String(margin ?? '').trim()
+    if (trimmed !== '' && !/^\d+(\.\d{1,2})?$/.test(trimmed)) {
+      setError('Margin must be 0 or higher with at most 2 decimal places.')
+      return null
+    }
     setLoading(true)
     setError('')
     try {
-      const s = await createShare(productId, margin || undefined)
+      const value = trimmed === '' ? (localShare ? '0' : undefined) : trimmed
+      const s = await createShare(productId, value)
       setLocalShare(s)
       onShareCreated?.(productId, s)
       return s
@@ -309,22 +315,38 @@ function SharePanel({ productId, productName, share, onShareCreated }) {
     navigator.clipboard.writeText(url).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
+    }).catch(() => {
+      setError('Could not copy link automatically. Please copy it manually.')
     })
   }
 
   const handleWhatsApp = async () => {
+    const win = window.open('', '_blank')
+    if (win) win.opener = null
     const s = await ensureShare()
-    if (!s) return
+    if (!s) {
+      win?.close()
+      return
+    }
     const url = getUrl(s)
     const text = encodeURIComponent(`Check out ${productName}!\n${url}`)
-    window.open(`https://wa.me/?text=${text}`, '_blank')
+    const target = `https://wa.me/?text=${text}`
+    if (win) win.location.href = target
+    else window.open(target, '_blank', 'noopener,noreferrer')
   }
 
   const handleFacebook = async () => {
+    const win = window.open('', '_blank')
+    if (win) win.opener = null
     const s = await ensureShare()
-    if (!s) return
+    if (!s) {
+      win?.close()
+      return
+    }
     const url = encodeURIComponent(getUrl(s))
-    window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}`, '_blank')
+    const target = `https://www.facebook.com/sharer/sharer.php?u=${url}`
+    if (win) win.location.href = target
+    else window.open(target, '_blank', 'noopener,noreferrer')
   }
 
   const handleInstagram = async () => {
@@ -333,6 +355,8 @@ function SharePanel({ productId, productName, share, onShareCreated }) {
     const url = getUrl(s)
     navigator.clipboard.writeText(url).then(() => {
       alert('Link copied! Open Instagram and paste it in your story or bio.')
+    }).catch(() => {
+      setError('Could not copy link automatically. Please copy it manually.')
     })
   }
 
@@ -533,7 +557,7 @@ function ProductsTab() {
 
 // ── Shares tab ─────────────────────────────────────────────────────────────
 
-function SharesTab() {
+function SharesTab({ onBrowseProducts }) {
   const [shares, setShares] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -562,6 +586,8 @@ function SharesTab() {
     navigator.clipboard.writeText(url).then(() => {
       setCopied(share.code)
       setTimeout(() => setCopied(null), 2000)
+    }).catch(() => {
+      setError('Could not copy link automatically. Please copy it manually.')
     })
   }
 
@@ -571,9 +597,13 @@ function SharesTab() {
     <SectionCard
       title="My Shares"
       action={
-        <Link to="/reseller/products" className="text-sm text-[#2864F0] font-medium hover:underline">
+        <button
+          type="button"
+          onClick={() => onBrowseProducts?.()}
+          className="text-sm text-[#2864F0] font-medium hover:underline"
+        >
           Browse products
-        </Link>
+        </button>
       }
     >
       <p className="text-xs text-[#52647D] mb-4">These are your shareable product links. Send them to customers — when they open the link they'll see the product with your margin included.</p>
@@ -770,6 +800,7 @@ function SettlementsTab() {
     try {
       await requestSettlement()
       setRequestSuccess('Settlement requested successfully. We will process it shortly.')
+      setPage(1)
       load(1, statusFilter)
     } catch (err) {
       setRequestError(err?.message || 'Could not request settlement')
@@ -924,7 +955,12 @@ function BankAccountsTab() {
   const validateForm = () => {
     const e = {}
     if (!form.accountHolderName.trim() || form.accountHolderName.trim().length < 2) e.accountHolderName = 'Min 2 characters'
-    if (editId === null && !/^\d{9,18}$/.test(form.accountNumber.trim())) e.accountNumber = 'Enter a valid account number (9–18 digits)'
+    if ((editId === null || form.accountNumber.trim() !== '') && !/^\d{9,18}$/.test(form.accountNumber.trim())) {
+      e.accountNumber = 'Enter a valid account number (9–18 digits)'
+    }
+    if (form.bankName.trim() && form.bankName.trim().length < 2) {
+      e.bankName = 'Bank name must be at least 2 characters'
+    }
     if (!/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/.test(form.ifsc.trim())) e.ifsc = 'Enter a valid IFSC code'
     if (form.upiId.trim() && !/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(form.upiId.trim())) {
       e.upiId = 'Enter a valid UPI ID (e.g. name@upi)'
@@ -944,7 +980,7 @@ function BankAccountsTab() {
         if (form.accountHolderName.trim()) body.accountHolderName = form.accountHolderName.trim()
         if (form.accountNumber.trim()) body.accountNumber = form.accountNumber.trim()
         if (form.ifsc.trim()) body.ifsc = form.ifsc.trim().toUpperCase()
-        if (form.bankName.trim() !== undefined) body.bankName = form.bankName.trim() || null
+        body.bankName = form.bankName.trim() || null
         body.upiId = form.upiId.trim() || null
         await updateBankAccount(editId, body)
       } else {
@@ -987,6 +1023,11 @@ function BankAccountsTab() {
     setActionError('')
     try {
       await deleteBankAccount(id)
+      if (editId === id) {
+        setEditId(null)
+        setForm(emptyBankForm)
+        setShowForm(false)
+      }
       await load()
     } catch (err) {
       setActionError(err?.message || 'Could not delete bank account')
@@ -1146,35 +1187,63 @@ function BankAccountsTab() {
 
 export default function ResellerHub() {
   const navigate = useNavigate()
-  const [phase, setPhase] = useState('loading') // loading | no-profile | approved
+  const [phase, setPhase] = useState('loading') // loading | no-profile | not-approved | approved | error
   const [profile, setProfile] = useState(null)
+  const [loadError, setLoadError] = useState('')
   const [activeTab, setActiveTab] = useState('profile')
 
-  useEffect(() => {
+  const loadProfile = useCallback(() => {
     const token = sessionStorage.getItem('accessToken')
     if (!token) { navigate('/login'); return }
+    setPhase('loading')
+    setLoadError('')
 
     getResellerProfile()
       .then(p => {
         setProfile(p)
-        setPhase('approved')
-        setCachedResellerStatus('approved')
+        if (p?.status === 'APPROVED') {
+          setPhase('approved')
+          setCachedResellerStatus('approved')
+        } else {
+          setPhase('not-approved')
+          setCachedResellerStatus('none')
+        }
       })
       .catch(err => {
-        if (err?.status === 404) setPhase('no-profile')
-        else setPhase('error')
+        if (err?.status === 404) {
+          setCachedResellerStatus('none')
+          setPhase('no-profile')
+        } else {
+          setLoadError(err?.message || 'Could not load your reseller profile.')
+          setPhase('error')
+        }
       })
   }, [navigate])
 
+  useEffect(() => {
+    loadProfile()
+  }, [loadProfile])
+
   const handleApplied = (p) => {
     setProfile(p)
-    setCachedResellerStatus('approved')
-    setPhase('approved')
+    if (p?.status === 'APPROVED') {
+      setCachedResellerStatus('approved')
+      setPhase('approved')
+    } else {
+      setCachedResellerStatus('none')
+      setPhase('not-approved')
+    }
   }
 
   const handleUpdated = (p) => {
     setProfile(p)
-    if (p.status === 'APPROVED') setCachedResellerStatus('approved')
+    if (p?.status === 'APPROVED') {
+      setCachedResellerStatus('approved')
+      setPhase('approved')
+    } else {
+      setCachedResellerStatus('none')
+      setPhase('not-approved')
+    }
   }
 
   if (phase === 'loading') {
@@ -1199,13 +1268,50 @@ export default function ResellerHub() {
 
         <div className="flex flex-wrap items-center gap-3 mb-6">
           <h1 className="text-2xl font-bold text-[#101A30]">Reseller Hub</h1>
-          {phase !== 'no-profile' && <ResellingBadge />}
+          {phase === 'approved' && <ResellingBadge />}
         </div>
+
+        {/* Load error */}
+        {phase === 'error' && (
+          <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-center">
+            <p className="text-sm font-medium text-red-700">{loadError || 'Could not load reseller hub.'}</p>
+            <button
+              type="button"
+              onClick={loadProfile}
+              className="mt-4 px-5 py-2 rounded-lg bg-[#2864F0] text-white text-sm font-semibold hover:bg-[#2878C8]"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Not applied yet */}
         {phase === 'no-profile' && (
           <div className="bg-white rounded-xl shadow-sm p-6">
             <ApplyForm onSuccess={handleApplied} />
+          </div>
+        )}
+
+        {/* Applied, waiting for approval / rejected / suspended */}
+        {phase === 'not-approved' && profile && (
+          <div className="bg-white rounded-xl shadow-sm p-6 space-y-4">
+            <div className={`rounded-lg border px-4 py-3 text-sm ${
+              profile.status === 'PENDING'
+                ? 'bg-yellow-50 border-yellow-200 text-yellow-800'
+                : 'bg-red-50 border-red-200 text-red-700'
+            }`}>
+              <p className="font-semibold">
+                {profile.status === 'PENDING' && 'Application Pending Review'}
+                {profile.status === 'REJECTED' && 'Application Rejected'}
+                {profile.status === 'SUSPENDED' && 'Reseller Account Suspended'}
+              </p>
+              <p className="text-xs mt-1">
+                {profile.status === 'PENDING' && 'Your reseller profile has been submitted and is waiting for admin approval. Sharing, orders, and payouts will unlock once approved.'}
+                {profile.status === 'REJECTED' && 'Your reseller application was not approved. Please contact support for details.'}
+                {profile.status === 'SUSPENDED' && 'Your reseller account is currently suspended. Please contact support for details.'}
+              </p>
+            </div>
+            <ProfileTab profile={profile} onUpdated={handleUpdated} />
           </div>
         )}
 
@@ -1231,7 +1337,7 @@ export default function ResellerHub() {
 
             {activeTab === 'profile'     && <ProfileTab profile={profile} onUpdated={handleUpdated} />}
             {activeTab === 'products'    && <ProductsTab />}
-            {activeTab === 'shares'      && <SharesTab />}
+            {activeTab === 'shares'      && <SharesTab onBrowseProducts={() => setActiveTab('products')} />}
             {activeTab === 'earnings'    && <EarningsTab />}
             {activeTab === 'settlements' && <SettlementsTab />}
             {activeTab === 'bank'        && <BankAccountsTab />}
