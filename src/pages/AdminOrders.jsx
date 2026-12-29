@@ -1,8 +1,9 @@
 // File: src/pages/AdminOrders.jsx
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../services/api'
-import { Download } from 'lucide-react'
+import { Download, Printer } from 'lucide-react'
 import DateFilter from '../components/seller/DateFilter'
+import { printSlips, buildSlipHtml, printRawHtml } from '../components/PrintSlip'
 
 // Status filter tabs (value '' means all orders)
 const tabs = [
@@ -134,6 +135,54 @@ function AdminOrders() {
   const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
   const { fromDate, toDate } = dateFilter
 
+  // Print slip: fetch order detail + seller profile on demand
+  const sellerProfileCache = useRef({}) // keyed by sellerId
+
+  const getSellerProfile = async (sellerId) => {
+    if (sellerProfileCache.current[sellerId]) return sellerProfileCache.current[sellerId]
+    const res = await apiRequest(`/admin/sellers/${sellerId}`)
+    const profile = res?.data || {}
+    sellerProfileCache.current[sellerId] = profile
+    return profile
+  }
+
+  const handlePrintOne = async (order) => {
+    try {
+      const detailRes = await apiRequest(`/admin/orders/${order.id}`)
+      const fullOrder = detailRes?.data || order
+      const sellerId = fullOrder.sellerOrders?.[0]?.sellerId || order.sellerOrders?.[0]?.sellerId
+      const sellerProfile = sellerId ? await getSellerProfile(sellerId) : {}
+      printRawHtml(buildSlipHtml(fullOrder, sellerProfile))
+    } catch (e) {
+      alert('Could not load order details for printing.')
+      console.error(e)
+    }
+  }
+
+  const handlePrintAll = async () => {
+    const confirmed = orders.filter(o => ['CONFIRMED','PROCESSING','SHIPPED'].includes(o.status))
+    if (confirmed.length === 0) {
+      alert('No confirmed/processing/shipped orders on this page to print.')
+      return
+    }
+    try {
+      const fullOrders = await Promise.all(
+        confirmed.map(o => apiRequest(`/admin/orders/${o.id}`).then(r => r?.data || o))
+      )
+      const slipsHtml = (await Promise.all(
+        fullOrders.map(async (fo) => {
+          const sellerId = fo.sellerOrders?.[0]?.sellerId
+          const profile  = sellerId ? await getSellerProfile(sellerId) : {}
+          return buildSlipHtml(fo, profile)
+        })
+      )).join('')
+      printRawHtml(slipsHtml)
+    } catch (e) {
+      alert('Could not load order details for printing.')
+      console.error(e)
+    }
+  }
+
   useEffect(() => {
     let cancelled = false
 
@@ -247,14 +296,24 @@ function AdminOrders() {
             View all customer orders. ({pagination.total} total)
           </p>
         </div>
-        <button
-          onClick={handleExport}
-          disabled={exporting || loading}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold border border-green-300 bg-green-50 text-green-700 hover:bg-green-100 disabled:opacity-50 transition"
-        >
-          <Download size={15} />
-          {exporting ? 'Exporting…' : 'Export Excel'}
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={handlePrintAll}
+            disabled={loading}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-50 transition"
+          >
+            <Printer size={15} />
+            Print Slips
+          </button>
+          <button
+            onClick={handleExport}
+            disabled={exporting || loading}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold border border-green-300 bg-green-50 text-green-700 hover:bg-green-100 disabled:opacity-50 transition"
+          >
+            <Download size={15} />
+            {exporting ? 'Exporting…' : 'Export Excel'}
+          </button>
+        </div>
       </div>
 
       {/* Status tabs */}
@@ -396,19 +455,29 @@ function AdminOrders() {
                       {formatDate(order.createdAt)}
                     </td>
                     <td className="px-6 py-4">
-                      {canCollect ? (
+                      <div className="flex items-center gap-2">
+                        {canCollect ? (
+                          <button
+                            onClick={() => handleCollectCash(order, pendingCod)}
+                            disabled={collectingId === pendingCod.id}
+                            className="px-3 py-2 rounded-lg text-xs font-medium bg-[#2864F0] text-white hover:bg-[#2878C8] transition whitespace-nowrap disabled:opacity-50"
+                          >
+                            {collectingId === pendingCod.id
+                              ? 'Saving...'
+                              : 'Mark cash collected'}
+                          </button>
+                        ) : (
+                          <span className="text-[#52647D]">-</span>
+                        )}
                         <button
-                          onClick={() => handleCollectCash(order, pendingCod)}
-                          disabled={collectingId === pendingCod.id}
-                          className="px-3 py-2 rounded-lg text-xs font-medium bg-[#2864F0] text-white hover:bg-[#2878C8] transition whitespace-nowrap disabled:opacity-50"
+                          type="button"
+                          onClick={() => handlePrintOne(order)}
+                          className="flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-medium border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition whitespace-nowrap"
+                          title="Print India Post slip"
                         >
-                          {collectingId === pendingCod.id
-                            ? 'Saving...'
-                            : 'Mark cash collected'}
+                          <Printer size={12} /> Print
                         </button>
-                      ) : (
-                        <span className="text-[#52647D]">-</span>
-                      )}
+                      </div>
                     </td>
                   </tr>
                 )

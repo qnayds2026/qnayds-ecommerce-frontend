@@ -14,10 +14,11 @@ import sellerService from '../../api/service/sellerService'
 import WhatsAppButton from '../../components/WhatsAppButton'
 import CallButton from '../../components/CallButton'
 import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../../utils/whatsapp'
+import { printSlips } from '../../components/PrintSlip'
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 // NEW: CreditCard icon added
-import { ArrowLeft, Truck, Package, MapPin, Clock, CreditCard, Phone, ShieldCheck, Store } from 'lucide-react'
+import { ArrowLeft, Truck, Package, MapPin, Clock, CreditCard, Phone, ShieldCheck, Store, Printer } from 'lucide-react'
 
 const STATUS_COLOR = {
   PENDING:    'bg-yellow-100 text-yellow-700',
@@ -203,6 +204,24 @@ function SellerOrderDetails() {
   // NEW: payment of the parent order (undefined for old orders)
   const payment      = parent?.payments?.[0]
 
+  const handlePrint = async () => {
+    try {
+      const profileRes = await sellerService.getMyProfile()
+      const profile = profileRes?.data || {}
+      printSlips([order], profile)
+    } catch (e) {
+      console.error('Print failed', e)
+    }
+  }
+
+  const nextStatuses = NEXT_STATUS[order.status] || []
+  const canShip      = ['CONFIRMED', 'PROCESSING'].includes(order.status) && !order.shipment
+  // NEW: address fields come directly on the parent order
+  const parent       = order.order
+  const hasAddr      = Boolean(parent?.deliveryAddressLine1)
+  // NEW: payment of the parent order (undefined for old orders)
+  const payment      = parent?.payments?.[0]
+
   return (
     <div className="max-w-3xl space-y-5">
 
@@ -217,6 +236,14 @@ function SellerOrderDetails() {
             Placed {new Date(order.createdAt).toLocaleString('en-IN')}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={handlePrint}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-300 bg-blue-50 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition"
+          title="Print India Post slip"
+        >
+          <Printer size={14} /> Print Slip
+        </button>
         <span className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 ${STATUS_COLOR[order.status]||'bg-gray-100 text-gray-600'}`}>
           {order.status}
         </span>

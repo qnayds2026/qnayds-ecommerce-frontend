@@ -8,9 +8,10 @@ import sellerService from '../../api/service/sellerService'
 import WhatsAppButton from '../../components/WhatsAppButton'
 import CallButton from '../../components/CallButton'
 import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../../utils/whatsapp'
-import { useEffect, useState } from 'react'
+import { printSlips } from '../../components/PrintSlip'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ShoppingBag, ChevronLeft, ChevronRight, Download } from 'lucide-react'
+import { ShoppingBag, ChevronLeft, ChevronRight, Download, Printer } from 'lucide-react'
 
 const STATUS_COLOR = {
   PENDING_PAYMENT: 'bg-gray-100    text-gray-600',
@@ -118,6 +119,39 @@ function SellerOrders() {
   const [fromDate,     setFromDate]     = useState('')
   const [toDate,       setToDate]       = useState('')
   const [exporting,    setExporting]    = useState(false)
+
+  // Seller profile cache for print slips (loaded once on demand)
+  const sellerProfileRef = useRef(null)
+
+  const getSellerProfile = async () => {
+    if (sellerProfileRef.current) return sellerProfileRef.current
+    const res = await sellerService.getMyProfile()
+    sellerProfileRef.current = res?.data || {}
+    return sellerProfileRef.current
+  }
+
+  const handlePrintOne = async (order) => {
+    try {
+      const profile = await getSellerProfile()
+      printSlips([order], profile)
+    } catch (e) {
+      console.error('Print failed', e)
+    }
+  }
+
+  const handlePrintAll = async () => {
+    try {
+      const profile = await getSellerProfile()
+      const confirmed = orders.filter(o => ['CONFIRMED','PROCESSING','SHIPPED'].includes(o.status))
+      if (confirmed.length === 0) {
+        alert('No confirmed/processing/shipped orders on this page to print.')
+        return
+      }
+      printSlips(confirmed, profile)
+    } catch (e) {
+      console.error('Print failed', e)
+    }
+  }
 
   useEffect(() => {
     fetchOrders(1)
@@ -261,6 +295,17 @@ function SellerOrders() {
             <Download size={13} />
             {exporting ? 'Exporting…' : 'Export Excel'}
           </button>
+
+          {/* Print confirmed slips */}
+          <button
+            type="button"
+            onClick={handlePrintAll}
+            disabled={loading}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-blue-300 bg-blue-50 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50 transition"
+          >
+            <Printer size={13} />
+            Print Slips
+          </button>
         </div>
       </div>
 
@@ -367,9 +412,19 @@ function SellerOrders() {
                         </span>
                       </td>
                       <td className="px-5 py-3 text-right">
-                        <Link to={`/seller/orders/${o.id}`} className="text-xs text-[#2864F0] font-semibold hover:underline">
-                          View →
-                        </Link>
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handlePrintOne(o)}
+                            className="text-xs text-blue-600 font-semibold hover:underline flex items-center gap-1"
+                            title="Print slip"
+                          >
+                            <Printer size={12} /> Print
+                          </button>
+                          <Link to={`/seller/orders/${o.id}`} className="text-xs text-[#2864F0] font-semibold hover:underline">
+                            View →
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   )
