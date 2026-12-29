@@ -28,7 +28,7 @@ import ResellingBadge from '../../components/reseller/ResellingBadge'
 const SITE_URL = import.meta.env.VITE_SITE_URL || window.location.origin
 
 function buildShareUrl(productId, code) {
-  return `${SITE_URL}/product/${productId}?ref=${code}`
+  return `${SITE_URL}/r/${productId}?ref=${code}`
 }
 
 // ── small helpers ──────────────────────────────────────────────────────────
