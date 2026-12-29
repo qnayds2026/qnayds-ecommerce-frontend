@@ -61,15 +61,19 @@ function VariantRow({ variant, productId, onUpdated, onDeleted }) {
         payload.compareAtPrice = form.compareAtPrice || null
       if (form.isActive !== variant.isActive)    payload.isActive       = form.isActive
 
+      let latestVariant = variant
       if (Object.keys(payload).length) {
         const res = await sellerService.updateVariant(variant.id, payload)
-        onUpdated(res?.data)
+        if (res?.data) {
+          latestVariant = { ...variant, ...res.data }
+          onUpdated(latestVariant)
+        }
       }
 
       // stock delta
       if (stockDelta !== '' && Number(stockDelta) !== 0) {
         const sRes = await sellerService.updateInventory(variant.id, { delta: Number(stockDelta) })
-        onUpdated({ ...variant, inventory: sRes?.data })
+        onUpdated({ ...latestVariant, inventory: sRes?.data })
       }
 
       setEditing(false)

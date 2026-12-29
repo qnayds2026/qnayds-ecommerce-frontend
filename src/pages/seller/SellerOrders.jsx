@@ -15,7 +15,6 @@ import { ShoppingBag, ChevronLeft, ChevronRight, Download, Printer } from 'lucid
 
 const STATUS_COLOR = {
   PENDING_PAYMENT: 'bg-gray-100    text-gray-600',
-  PENDING:         'bg-yellow-100  text-yellow-700',
   CONFIRMED:       'bg-blue-100    text-blue-700',
   PROCESSING:      'bg-purple-100  text-purple-700',
   SHIPPED:         'bg-indigo-100  text-indigo-700',
@@ -201,6 +200,10 @@ function SellerOrders() {
   const hasDateFilter = datePreset !== 'all' || Boolean(fromDate || toDate)
 
   const handleExport = async () => {
+    if (fromDate && toDate && fromDate > toDate) {
+      setError('From date cannot be after To date.')
+      return
+    }
     setExporting(true)
     try {
       // Backend max limit is 100 — fetch all pages and combine

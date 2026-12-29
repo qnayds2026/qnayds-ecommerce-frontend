@@ -72,6 +72,13 @@ function getPendingCodPayment(order) {
   )
 }
 
+// Prefer captured payment; otherwise show the latest attempt
+function getPrimaryPayment(order) {
+  const list = order.payments || []
+  if (!list.length) return null
+  return list.find((p) => p.status === 'CAPTURED') || list[list.length - 1]
+}
+
 function exportOrdersToExcel(orders, filters) {
   const headers = [
     'Order #', 'Date', 'Customer Name', 'Customer Email',
@@ -80,7 +87,7 @@ function exportOrdersToExcel(orders, filters) {
   ]
 
   const rows = orders.map(order => {
-    const payment = (order.payments || [])[0] || null
+    const payment = getPrimaryPayment(order)
     const itemCount = (order.orderItems || []).reduce((sum, i) => sum + (i.quantity || 0), 0)
     const sellers = (order.sellerOrders || [])
       .map(so => so.seller?.shopName).filter(Boolean)
@@ -365,7 +372,7 @@ function AdminOrders() {
           datePreset={dateFilter.datePreset}
           fromDate={fromDate}
           toDate={toDate}
-          onChange={setDateFilter}
+          onChange={(val) => { setDateFilter(val); setPage(1) }}
         />
       </div>
 
@@ -407,7 +414,7 @@ function AdminOrders() {
                   (sum, item) => sum + (item.quantity || 0),
                   0
                 )
-                const payment = (order.payments || [])[0] || null
+                const payment = getPrimaryPayment(order)
                 const pendingCod = getPendingCodPayment(order)
                 const canCollect = order.status === 'DELIVERED' && pendingCod
 

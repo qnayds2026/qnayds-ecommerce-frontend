@@ -90,8 +90,8 @@ function SellerReturns() {
 
   const handleAction = async () => {
     if (!modal) return
-    if (modal.type === 'reject' && !noteValue.trim()) {
-      setActionError('A reason is required when rejecting a return.')
+    if (modal.type === 'reject' && noteValue.trim().length < 3) {
+      setActionError('A reason (at least 3 characters) is required when rejecting a return.')
       return
     }
     setActionLoading(true)
