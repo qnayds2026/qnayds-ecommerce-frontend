@@ -8,6 +8,7 @@ import sellerService from '../../api/service/sellerService'
 import WhatsAppButton from '../../components/WhatsAppButton'
 import CallButton from '../../components/CallButton'
 import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../../utils/whatsapp'
+import OrderActions from '../../components/OrderActions'
 import { printSlips } from '../../components/PrintSlip'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -427,6 +428,18 @@ function SellerOrders() {
                           <Link to={`/seller/orders/${o.id}`} className="text-xs text-[#2864F0] font-semibold hover:underline">
                             View →
                           </Link>
+                          <OrderActions
+                            status={o.status}
+                            orderLabel={o.order?.orderNumber}
+                            onConfirm={
+                              o.order?.payments?.some((p) => p.method === 'COD')
+                                ? () => sellerService.updateOrderStatus(o.id, { status: 'CONFIRMED' })
+                                : undefined
+                            }
+                            onReject={(reason) => sellerService.rejectOrder(o.id, { reason })}
+                            onDelete={() => sellerService.deleteOrder(o.id)}
+                            onDone={() => fetchOrders(1)}
+                          />
                         </div>
                       </td>
                     </tr>
