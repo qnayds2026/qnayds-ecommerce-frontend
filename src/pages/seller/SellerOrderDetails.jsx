@@ -14,14 +14,15 @@ import sellerService from '../../api/service/sellerService'
 import WhatsAppButton from '../../components/WhatsAppButton'
 import CallButton from '../../components/CallButton'
 import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../../utils/whatsapp'
+import { printSlips } from '../../components/PrintSlip'
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 // NEW: CreditCard icon added
-import { ArrowLeft, Truck, Package, MapPin, Clock, CreditCard, Phone, ShieldCheck, Store } from 'lucide-react'
+import { ArrowLeft, Truck, Package, MapPin, Clock, CreditCard, Phone, ShieldCheck, Store, Printer } from 'lucide-react'
 
 const STATUS_COLOR = {
-  PENDING:    'bg-yellow-100 text-yellow-700',
-  CONFIRMED:  'bg-blue-100   text-blue-700',
+  PENDING_PAYMENT: 'bg-yellow-100 text-yellow-700',
+  CONFIRMED:       'bg-blue-100   text-blue-700',
   PROCESSING: 'bg-purple-100 text-purple-700',
   SHIPPED:    'bg-indigo-100 text-indigo-700',
   DELIVERED:  'bg-green-100  text-green-700',
@@ -40,7 +41,6 @@ const STATUS_COLOR = {
 */
 const NEXT_STATUS = {
   PENDING_PAYMENT: ['CONFIRMED', 'CANCELLED'],
-  PENDING:         ['CONFIRMED', 'CANCELLED'],
   CONFIRMED:       ['PROCESSING', 'CANCELLED'],
   PROCESSING:      ['CANCELLED'],
   SHIPPED:         ['DELIVERED'],
@@ -207,6 +207,16 @@ function SellerOrderDetails() {
   // NEW: payment of the parent order (undefined for old orders)
   const payment      = parent?.payments?.[0]
 
+  const handlePrint = async () => {
+    try {
+      const profileRes = await sellerService.getMyProfile()
+      const profile = profileRes?.data || {}
+      printSlips([order], profile)
+    } catch (e) {
+      console.error('Print failed', e)
+    }
+  }
+
   return (
     <div className="max-w-3xl space-y-5">
 
@@ -221,6 +231,14 @@ function SellerOrderDetails() {
             Placed {new Date(order.createdAt).toLocaleString('en-IN')}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={handlePrint}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-300 bg-blue-50 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition"
+          title="Print India Post slip"
+        >
+          <Printer size={14} /> Print Slip
+        </button>
         <span className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 ${STATUS_COLOR[order.status]||'bg-gray-100 text-gray-600'}`}>
           {order.status}
         </span>
@@ -287,7 +305,7 @@ function SellerOrderDetails() {
                 </div>
               ) : canShip ? (
                 <div className="space-y-3">
-                  <p className="text-sm text-[#52647D]">Order is in {order.status}. Add tracking details to create the shipment, then update its progress from the Shipments page.</p>
+                  <p className="text-sm text-[#52647D]">Order is in {order.status}. Add tracking details to create a shipment (it starts as Ready to Ship; update it to Shipped from Shipments after packing).</p>
                   {!showShipForm ? (
                     <button onClick={() => setShowShipForm(true)}
                       className="flex items-center gap-2 bg-[#2864F0] text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-[#2878C8]">

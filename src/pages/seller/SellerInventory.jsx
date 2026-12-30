@@ -51,8 +51,8 @@ function SellerInventory() {
 
   const filtered = search.trim()
     ? dateFiltered.filter(v =>
-        v.productName.toLowerCase().includes(search.toLowerCase()) ||
-        v.sku.toLowerCase().includes(search.toLowerCase()) ||
+        (v.productName || '').toLowerCase().includes(search.toLowerCase()) ||
+        (v.sku || '').toLowerCase().includes(search.toLowerCase()) ||
         (v.name || '').toLowerCase().includes(search.toLowerCase())
       )
     : dateFiltered

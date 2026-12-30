@@ -38,9 +38,11 @@ export async function checkResellerStatus() {
   if (cached === 'none') return false
 
   try {
-    await apiRequest('/reseller/profile')
-    setCachedResellerStatus('approved')
-    return true
+    const res = await apiRequest('/reseller/profile')
+    const profile = res?.data ?? res
+    const isApproved = profile?.status === 'APPROVED'
+    setCachedResellerStatus(isApproved ? 'approved' : 'none')
+    return isApproved
   } catch (err) {
     if (err?.status === 403 || err?.status === 404) {
       setCachedResellerStatus('none')

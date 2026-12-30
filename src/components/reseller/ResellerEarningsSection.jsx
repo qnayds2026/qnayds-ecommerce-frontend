@@ -75,6 +75,7 @@ export default function ResellerEarningsSection() {
 
   const applyFilter = (status) => {
     setStatusFilter(status)
+    setError('')
     setLoading(true)
     listSettlements({ page: 1, limit: 20, status: status || undefined })
       .then((list) => setSettlements(list?.items || []))
@@ -111,7 +112,13 @@ export default function ResellerEarningsSection() {
       {!loading && error && (
         <div className="rounded-lg bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-2">
           <span>{error}</span>
-          <button onClick={load} className="font-medium underline underline-offset-2">
+          <button
+            onClick={() => {
+              setStatusFilter('')
+              load()
+            }}
+            className="font-medium underline underline-offset-2"
+          >
             Retry
           </button>
         </div>

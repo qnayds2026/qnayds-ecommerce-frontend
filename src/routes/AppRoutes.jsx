@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import MainLayout from '../layouts/MainLayout'
 import SellerLayout from '../layouts/SellerLayout'
 import AdminLayout from '../layouts/AdminLayout'
+import ResellerStorefrontLayout from '../layouts/ResellerStorefrontLayout'
 
 // Guards
 import ProtectedRoute from '../components/ProtectedRoute'
@@ -59,6 +60,7 @@ const SellerPayments = lazy(() => import('../pages/seller/SellerPayments'))
 // Reseller pages
 const ResellerOrders = lazy(() => import('../pages/reseller/ResellerOrders'))
 const ResellerHub = lazy(() => import('../pages/reseller/ResellerHub'))
+const ResellerProductPage = lazy(() => import('../pages/ResellerProductPage'))
 
 function AppRoutes() {
   return (
@@ -132,6 +134,11 @@ function AppRoutes() {
           <Route element={<PublicRoute />}>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+          </Route>
+
+          {/* Reseller storefront — locked minimal layout, no site navigation */}
+          <Route element={<ResellerStorefrontLayout />}>
+            <Route path="/r/:id" element={<ResellerProductPage />} />
           </Route>
 
         </Routes>
