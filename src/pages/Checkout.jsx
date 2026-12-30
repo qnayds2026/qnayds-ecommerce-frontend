@@ -5,6 +5,7 @@ import { formatPrice } from '../services/reseller/resellingStatus'
 import { useDispatch, useSelector } from 'react-redux'
 import { clearCart } from '../store/cartSlice'
 import { CheckoutSkeleton } from '../components/Skeleton'
+import { loadRazorpayScript, openRazorpayCheckout } from '../utils/razorpay'
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -89,22 +90,6 @@ function ResellingPreview({ items, margins, shippingCharge }) {
       </p>
     </div>
   )
-}
-
-// ─── Razorpay helper ─────────────────────────────────────────────────────────
-
-function loadRazorpayScript() {
-  return new Promise((resolve) => {
-    if (window.Razorpay) {
-      resolve(true)
-      return
-    }
-    const script = document.createElement('script')
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
-    script.onload = () => resolve(true)
-    script.onerror = () => resolve(false)
-    document.body.appendChild(script)
-  })
 }
 
 // ─── Main checkout page ───────────────────────────────────────────────────────
@@ -318,6 +303,62 @@ function Checkout() {
     return valid
   }
 
+  // ── Razorpay launch helper ─────────────────────────────────────────────────
+  const launchOnlinePayment = (order, payment, prefill) => {
+    if (!order?.id) {
+      dispatch(clearCart())
+      setPlacing(false)
+      navigate('/orders')
+      return
+    }
+
+    if (!payment?.gatewayOrderId || !payment?.keyId) {
+      dispatch(clearCart())
+      setPlacing(false)
+      navigate(`/orders/${order.id}`, {
+        state:
+          order.status === 'PENDING_PAYMENT'
+            ? { paymentError: 'Online payment could not be started. Please pay from your order page.' }
+            : { paymentMessage: 'Order placed successfully.' },
+      })
+      return
+    }
+
+    // Order is already saved in DB (and cart emptied server-side for normal checkout)
+    dispatch(clearCart())
+
+    openRazorpayCheckout({
+      payment,
+      order,
+      prefill,
+      onSuccess: (verified) => {
+        setPlacing(false)
+        navigate(`/orders/${order.id}`, {
+          state: {
+            paymentMessage:
+              verified?.status === 'CAPTURED' || verified?.status === 'AUTHORIZED'
+                ? 'Payment successful! Your order is confirmed.'
+                : 'Payment submitted. We are confirming your payment status.',
+          },
+        })
+      },
+      onFailure: (msg) => {
+        setPlacing(false)
+        navigate(`/orders/${order.id}`, {
+          state: { paymentError: msg },
+        })
+      },
+      onDismiss: () => {
+        setPlacing(false)
+        navigate(`/orders/${order.id}`, {
+          state: {
+            paymentError: 'Payment was not completed. You can pay now from your order page.',
+          },
+        })
+      },
+    })
+  }
+
   // ── Place order ────────────────────────────────────────────────────────────
  const handlePlaceOrder = async () => {
   setError('')
@@ -327,6 +368,15 @@ function Checkout() {
     if (!validateReselling(items)) return
     setPlacing(true)
     try {
+      if (paymentMethod === 'ONLINE') {
+        const loaded = await loadRazorpayScript()
+        if (!loaded) {
+          setError('Could not load Razorpay payment gateway. Check your internet connection and try again.')
+          setPlacing(false)
+          return
+        }
+      }
+
       const orderItems = items.map((item) => ({
         variantId: item.variant.id,
         quantity: item.quantity,
@@ -352,16 +402,25 @@ function Checkout() {
         ...(shareCode.trim() ? { shareCode: shareCode.trim() } : {}),
       }
 
-      await apiRequest('/reseller/orders', {
+      const res = await apiRequest('/reseller/orders', {
         method: 'POST',
         headers: { 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify(body),
       })
+
+      if (paymentMethod === 'ONLINE') {
+        launchOnlinePayment(res?.data?.order, res?.data?.payment, {
+          name: customer.name,
+          contact: customer.phone,
+        })
+        return
+      }
+
       dispatch(clearCart())
+      setPlacing(false)
       navigate('/orders')
     } catch (err) {
       setError(err.message || 'Could not place reselling order')
-    } finally {
       setPlacing(false)
     }
   } else {
@@ -371,16 +430,35 @@ function Checkout() {
     }
     setPlacing(true)
     try {
-      await apiRequest('/checkout', {
+      if (paymentMethod === 'ONLINE') {
+        const loaded = await loadRazorpayScript()
+        if (!loaded) {
+          setError('Could not load Razorpay payment gateway. Check your internet connection and try again.')
+          setPlacing(false)
+          return
+        }
+      }
+
+      const res = await apiRequest('/checkout', {
         method: 'POST',
         headers: { 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({ addressId: selectedId, paymentMethod }),
       })
+
+      if (paymentMethod === 'ONLINE') {
+        const addr = addresses.find((a) => a.id === selectedId)
+        launchOnlinePayment(res?.data?.order, res?.data?.payment, {
+          name: addr?.recipientName,
+          contact: addr?.phone,
+        })
+        return
+      }
+
       dispatch(clearCart())
+      setPlacing(false)
       navigate('/orders')
     } catch (err) {
       setError(err.message || 'Could not place order')
-    } finally {
       setPlacing(false)
     }
   }
