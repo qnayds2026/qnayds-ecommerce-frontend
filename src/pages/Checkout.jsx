@@ -91,6 +91,22 @@ function ResellingPreview({ items, margins, shippingCharge }) {
   )
 }
 
+// ─── Razorpay helper ─────────────────────────────────────────────────────────
+
+function loadRazorpayScript() {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true)
+      return
+    }
+    const script = document.createElement('script')
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+    script.onload = () => resolve(true)
+    script.onerror = () => resolve(false)
+    document.body.appendChild(script)
+  })
+}
+
 // ─── Main checkout page ───────────────────────────────────────────────────────
 
 function Checkout() {
@@ -754,10 +770,21 @@ function Checkout() {
                 <span className="text-sm text-[#101A30]">Cash on Delivery</span>
               </label>
 
-              <label className="flex items-center gap-3 border border-gray-200 rounded-lg p-3 opacity-50 cursor-not-allowed">
-                <input type="radio" name="paymentMethod" disabled />
-                <span className="text-sm text-[#52647D]">
-                  Online payment <span className="text-xs">(Coming soon)</span>
+                            <label
+                className={`flex items-center gap-3 border rounded-lg p-3 cursor-pointer ${
+                  paymentMethod === 'ONLINE'
+                    ? 'border-[#2864F0] bg-[#2864F0]/5'
+                    : 'border-gray-200'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  checked={paymentMethod === 'ONLINE'}
+                  onChange={() => setPaymentMethod('ONLINE')}
+                />
+                <span className="text-sm text-[#101A30]">
+                  Online payment (UPI / Card / Netbanking)
                 </span>
               </label>
             </div>
