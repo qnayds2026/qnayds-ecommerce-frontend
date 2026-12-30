@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { apiRequest } from '../services/api'
 import ResellingBadge from '../components/reseller/ResellingBadge'
 import ResellingPriceBreakdown from '../components/reseller/ResellingPriceBreakdown'
@@ -14,6 +14,7 @@ import {
 } from '../services/reseller/resellerService'
 import { isResellingOrder } from '../services/reseller/resellingStatus'
 import { InlineRowsSkeleton, OrderDetailsSkeleton } from '../components/Skeleton'
+import { loadRazorpayScript, openRazorpayCheckout } from '../utils/razorpay'
 
 function formatPrice(value) {
   return `₹${Number(value || 0).toLocaleString('en-IN')}`
@@ -50,10 +51,13 @@ function formatPaymentMethod(method) {
   return method || '-'
 }
 
-// NEW: payment status badge colors
+// Payment status badge colors
 const paymentBadgeColors = {
+  CREATED: 'bg-yellow-50 text-yellow-800 border-yellow-200',
   PENDING: 'bg-yellow-50 text-yellow-800 border-yellow-200',
+  AUTHORIZED: 'bg-blue-50 text-blue-700 border-blue-200',
   CAPTURED: 'bg-green-50 text-green-700 border-green-200',
+  FAILED: 'bg-red-50 text-red-700 border-red-200',
 }
 
 // Steps shown in the tracking timeline (same order as the backend flow)
@@ -881,9 +885,15 @@ function ReturnsSection({ order }) {
 function OrderDetails() {
   const { orderId } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const [order, setOrder] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  // Online payment / retry state
+  const [paymentMessage, setPaymentMessage] = useState(location.state?.paymentMessage || '')
+  const [paymentError, setPaymentError] = useState(location.state?.paymentError || '')
+  const [payingOnline, setPayingOnline] = useState(false)
 
   // Cancel order state
   const [showCancel, setShowCancel] = useState(false)
@@ -932,6 +942,69 @@ function OrderDetails() {
     })
     return () => { cancelled = true }
   }, [currentOrderId, currentResellerId])
+
+  const handlePayNow = async () => {
+    if (!order) return
+    setPaymentMessage('')
+    setPaymentError('')
+    setPayingOnline(true)
+    try {
+      const loaded = await loadRazorpayScript()
+      if (!loaded) {
+        setPaymentError('Could not load Razorpay payment gateway. Check your internet connection and try again.')
+        setPayingOnline(false)
+        return
+      }
+
+      const list = order.payments || []
+      const latestOnline = [...list].reverse().find((p) => p.method !== 'COD')
+      const res =
+        latestOnline?.status === 'FAILED'
+          ? await apiRequest(`/payments/${latestOnline.id}/retry`, { method: 'POST' })
+          : await apiRequest('/payments/razorpay/order', {
+              method: 'POST',
+              body: JSON.stringify({ orderId: order.id }),
+            })
+
+      const payment = res?.data
+      if (!payment?.gatewayOrderId || !payment?.keyId) {
+        setPaymentError('Could not start online payment. Please try again.')
+        setPayingOnline(false)
+        return
+      }
+
+      openRazorpayCheckout({
+        payment,
+        order,
+        prefill: {
+          name: order.deliveryName,
+          contact: order.deliveryPhone,
+        },
+        onSuccess: async (verified) => {
+          setPaymentMessage(
+            verified?.status === 'CAPTURED' || verified?.status === 'AUTHORIZED'
+              ? 'Payment successful! Your order is confirmed.'
+              : 'Payment submitted. We are confirming your payment status.'
+          )
+          setPayingOnline(false)
+          await loadOrder()
+        },
+        onFailure: async (msg) => {
+          setPaymentError(msg || 'Payment failed. Please try again.')
+          setPayingOnline(false)
+          await loadOrder()
+        },
+        onDismiss: async () => {
+          setPaymentError('Payment window was closed before completing payment.')
+          setPayingOnline(false)
+          await loadOrder()
+        },
+      })
+    } catch (err) {
+      setPaymentError(err?.message || 'Could not start online payment.')
+      setPayingOnline(false)
+    }
+  }
 
   const handleCancel = async () => {
     const trimmed = reason.trim()
@@ -983,12 +1056,30 @@ function OrderDetails() {
 
   // NEW: payments of this order (empty for old orders)
   const payments = order.payments || []
+  const isCodOrder = payments.some((p) => p.method === 'COD')
+  const hasPaidOnline = payments.some(
+    (p) => p.method !== 'COD' && (p.status === 'CAPTURED' || p.status === 'AUTHORIZED')
+  )
+  const latestOnlinePayment = [...payments].reverse().find((p) => p.method !== 'COD') || null
+  const canPayOnline = order.status === 'PENDING_PAYMENT' && !isCodOrder && !hasPaidOnline
 
   return (
     <div className="max-w-5xl mx-auto px-4 md:px-6 py-8">
       <Link to="/orders" className="text-sm text-[#2864F0] font-medium">
         ← Back to Orders
       </Link>
+
+      {paymentMessage && (
+        <div className="mt-4 rounded-lg bg-green-50 border border-green-200 text-green-700 px-4 py-3 text-sm">
+          {paymentMessage}
+        </div>
+      )}
+
+      {paymentError && (
+        <div className="mt-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 text-sm">
+          {paymentError}
+        </div>
+      )}
 
       {/* Header */}
       <div className="bg-white rounded-lg shadow-sm p-5 md:p-6 mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1163,8 +1254,8 @@ function OrderDetails() {
             </section>
           )}
 
-          {/* NEW: Payment card (hidden when the order has no payment) */}
-          {payments.length > 0 && (
+          {/* Payment card */}
+          {(payments.length > 0 || canPayOnline) && (
             <section className="bg-white rounded-lg shadow-sm p-5 md:p-6">
               <h2 className="text-lg font-semibold text-[#101A30] mb-4">Payment</h2>
 
@@ -1197,8 +1288,28 @@ function OrderDetails() {
                         Cash received. Thank you!
                       </p>
                     )}
+                    {p.method !== 'COD' && p.status === 'FAILED' && p.failureReason && (
+                      <p className="text-xs text-red-600 mt-2">
+                        {p.failureReason}
+                      </p>
+                    )}
                   </div>
                 ))}
+
+                {canPayOnline && (
+                  <button
+                    type="button"
+                    onClick={handlePayNow}
+                    disabled={payingOnline}
+                    className="w-full bg-[#2864F0] text-white py-2.5 rounded-lg text-sm font-semibold hover:bg-[#2878C8] disabled:opacity-50 transition"
+                  >
+                    {payingOnline
+                      ? 'Opening payment...'
+                      : latestOnlinePayment?.status === 'FAILED'
+                      ? 'Retry Payment'
+                      : 'Pay Now'}
+                  </button>
+                )}
               </div>
             </section>
           )}
