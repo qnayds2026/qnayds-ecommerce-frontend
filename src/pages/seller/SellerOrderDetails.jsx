@@ -213,14 +213,6 @@ function SellerOrderDetails() {
     }
   }
 
-  const nextStatuses = NEXT_STATUS[order.status] || []
-  const canShip      = ['CONFIRMED', 'PROCESSING'].includes(order.status) && !order.shipment
-  // NEW: address fields come directly on the parent order
-  const parent       = order.order
-  const hasAddr      = Boolean(parent?.deliveryAddressLine1)
-  // NEW: payment of the parent order (undefined for old orders)
-  const payment      = parent?.payments?.[0]
-
   return (
     <div className="max-w-3xl space-y-5">
 
