@@ -350,6 +350,22 @@ function SellerOrders() {
                       greeting: buyerName ? `Hello ${buyerName},` : 'Hello,',
                       orderNumber: o.order?.orderNumber,
                       items: o.items,
+                      address: o.order
+                        ? {
+                            name: o.order.deliveryName,
+                            line1: o.order.deliveryAddressLine1,
+                            line2: o.order.deliveryAddressLine2,
+                            city: o.order.deliveryCity,
+                            state: o.order.deliveryState,
+                            postalCode: o.order.deliveryPostalCode,
+                            country: o.order.deliveryCountry,
+                            phone: o.order.deliveryPhone,
+                          }
+                        : undefined,
+                      payment,
+                      shippingCharge: o.order?.shippingCharge,
+                      totalAmount: o.order?.totalAmount ?? o.totalAmount,
+                      askConfirmation: true,
                     })
                   )
                   const callHref = buildCallLink(buyerPhone)

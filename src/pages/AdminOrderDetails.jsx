@@ -191,6 +191,20 @@ function AdminOrderDetails() {
     greeting: order.deliveryName ? `Hello ${order.deliveryName},` : 'Hello,',
     orderNumber: order.orderNumber,
     items: order.orderItems,
+    address: {
+      name: order.deliveryName,
+      line1: order.deliveryAddressLine1,
+      line2: order.deliveryAddressLine2,
+      city: order.deliveryCity,
+      state: order.deliveryState,
+      postalCode: order.deliveryPostalCode,
+      country: order.deliveryCountry,
+      phone: order.deliveryPhone,
+    },
+    payment: order.payments?.[0],
+    shippingCharge: order.shippingCharge,
+    totalAmount: order.totalAmount,
+    askConfirmation: true,
   }))
   const call = buildCallLink(order.deliveryPhone)
 
