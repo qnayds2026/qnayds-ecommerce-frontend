@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 import OrderActions from '../components/OrderActions'
 import BulkDeleteOrdersModal from '../components/BulkDeleteOrdersModal'
 import PrintLabelsModal from '../components/PrintLabelsModal'
-import { buildSlipHtml, isPrintable, printRawHtml } from '../components/PrintSlip'
+import { buildAdminSlips, isPrintable, printRawHtml } from '../components/PrintSlip'
 
 // Status filter tabs (value '' means all orders)
 const tabs = [
@@ -189,9 +189,7 @@ function AdminOrders() {
     try {
       const detailRes = await apiRequest(`/admin/orders/${order.id}`)
       const fullOrder = detailRes?.data || order
-      const sellerId = fullOrder.sellerOrders?.[0]?.sellerId || order.sellerOrders?.[0]?.sellerId
-      const sellerProfile = sellerId ? await getSellerProfile(sellerId) : {}
-      printRawHtml(buildSlipHtml(fullOrder, sellerProfile))
+      printRawHtml(await buildAdminSlips(fullOrder, getSellerProfile))
     } catch (e) {
       alert('Could not load order details for printing.')
       console.error(e)
@@ -205,13 +203,9 @@ function AdminOrders() {
         list.map(o => apiRequest(`/admin/orders/${o.id}`).then(r => r?.data || o))
       )
       const slips = await Promise.all(
-        fullOrders.map(async (fo) => {
-          const sellerId = fo.sellerOrders?.[0]?.sellerId
-          const profile  = sellerId ? await getSellerProfile(sellerId) : {}
-          return buildSlipHtml(fo, profile)
-        })
+        fullOrders.map((fo) => buildAdminSlips(fo, getSellerProfile))
       )
-      printRawHtml(slips)
+      printRawHtml(slips.flat())
       return true
     } catch (e) {
       alert('Could not load order details for printing.')

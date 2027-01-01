@@ -5,13 +5,14 @@
  *   printSlips(orders, sellerProfile)
  *
  * Each order needs:
- *   { totalAmount, items[], order: { payments, deliveryName, deliveryAddressLine1,
+ *   { totalAmount, items[], order: { totalAmount, shippingCharge, resellerMarginTotal, payments, deliveryName, deliveryAddressLine1,
  *     deliveryAddressLine2, deliveryCity, deliveryState, deliveryPostalCode, deliveryPhone } }
  *
  * sellerProfile needs:
  *   { shopName, addressLine1, addressLine2, city, state, postalCode, contactPhone }
  */
 
+import { getCodAmount } from '../utils/codAmount'
 import { numberToWords } from '../utils/numberToWords'
 
 // QNAYDS' India Post contract customer ID, the same on every label
@@ -32,13 +33,14 @@ const esc = (value) =>
 export function buildSlipHtml(order, sellerProfile) {
   const parent = order.order || order  // SellerOrder wraps inside .order; AdminOrder is flat
 
-  const codAmount = Math.round(Number(order.totalAmount || parent.totalAmount || 0))
-  const codWords  = numberToWords(codAmount)
-
   // Already paid online, so nothing is collected on delivery
   const isPrepaid = (parent.payments || order.payments || [])
     .some(p => p.method === 'ONLINE' && p.status === 'CAPTURED')
-  const paymentLine = isPrepaid ? '<strong>PREPAID</strong>' : `COD Rs. -${codAmount}(${codWords})`
+  let paymentLine = '<strong>PREPAID</strong>'
+  if (!isPrepaid) {
+    const codAmount = getCodAmount(order, parent)
+    paymentLine = `COD Rs. -${codAmount}(${numberToWords(codAmount)})`
+  }
 
   // Product names from items
   const productNames = (order.items || parent.orderItems || [])
@@ -103,6 +105,20 @@ export function buildSlipHtml(order, sellerProfile) {
       <div class="slip-product">PRODUCT : <strong>${esc(productNames.toUpperCase())}</strong></div>
     </div>
   `
+}
+
+// Labels for a full admin order: one parcel per seller, leaving out sellers
+// whose part of a split order was cancelled or refunded.
+export async function buildAdminSlips(order, getSellerProfile) {
+  const all = order.sellerOrders || []
+  const active = all.filter((so) => !['CANCELLED', 'REFUNDED'].includes(so.status))
+  const sellerOrders = active.length ? active : all
+  if (sellerOrders.length === 0) return [buildSlipHtml(order, {})]
+  return Promise.all(
+    sellerOrders.map(async (so) =>
+      buildSlipHtml({ ...so, order }, await getSellerProfile(so.sellerId))
+    )
+  )
 }
 
 // ── Open a hidden iframe, write the full page, and trigger browser print ─────

@@ -144,6 +144,7 @@ function SellerOrders() {
       printSlips([order], profile)
     } catch (e) {
       console.error('Print failed', e)
+      alert(e.message || 'Could not print the label.')
     }
   }
 
@@ -158,6 +159,7 @@ function SellerOrders() {
       printSlips(confirmed, profile)
     } catch (e) {
       console.error('Print failed', e)
+      alert(e.message || 'Could not print the label.')
     }
   }
 
@@ -168,7 +170,7 @@ function SellerOrders() {
       clear()
     } catch (e) {
       console.error('Print failed', e)
-      alert('Could not load your shop details for printing.')
+      alert(e.message || 'Could not print the labels.')
     } finally {
       setPrinting(false)
       setConfirmingPrint(false)

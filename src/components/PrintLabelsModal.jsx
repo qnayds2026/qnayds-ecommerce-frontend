@@ -3,7 +3,7 @@ import { Printer } from 'lucide-react'
 // Confirmation step before printing parcel labels.
 // rows: [{ id, number, name }]
 function PrintLabelsModal({ rows, skipped = 0, printing = false, onCancel, onConfirm }) {
-  const count = `${rows.length} parcel ${rows.length === 1 ? 'label' : 'labels'}`
+  const count = `parcel labels for ${rows.length} ${rows.length === 1 ? 'order' : 'orders'}`
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">

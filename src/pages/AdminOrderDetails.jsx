@@ -5,7 +5,7 @@ import { apiRequest } from '../services/api'
 import WhatsAppButton from '../components/WhatsAppButton'
 import CallButton from '../components/CallButton'
 import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../utils/whatsapp'
-import { buildSlipHtml, printRawHtml } from '../components/PrintSlip'
+import { buildAdminSlips, printRawHtml } from '../components/PrintSlip'
 
 const NEXT_STATUS = {
   PENDING_PAYMENT: ['CONFIRMED', 'CANCELLED'],
@@ -175,9 +175,9 @@ function AdminOrderDetails() {
 
   const print = async () => {
     try {
-      const sellerId = order.sellerOrders?.[0]?.sellerId
-      const res = sellerId ? await apiRequest(`/admin/sellers/${sellerId}`) : null
-      printRawHtml(buildSlipHtml(order, res?.data || {}))
+      printRawHtml(await buildAdminSlips(order, async (sellerId) =>
+        (await apiRequest(`/admin/sellers/${sellerId}`))?.data || {}
+      ))
     } catch (err) {
       setError(err.message)
     }

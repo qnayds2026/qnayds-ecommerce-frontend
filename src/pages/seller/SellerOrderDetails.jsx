@@ -214,6 +214,7 @@ function SellerOrderDetails() {
       printSlips([order], profile)
     } catch (e) {
       console.error('Print failed', e)
+      alert(e.message || 'Could not print the label.')
     }
   }
 
