@@ -204,14 +204,14 @@ function AdminOrders() {
       const fullOrders = await Promise.all(
         list.map(o => apiRequest(`/admin/orders/${o.id}`).then(r => r?.data || o))
       )
-      const slipsHtml = (await Promise.all(
+      const slips = await Promise.all(
         fullOrders.map(async (fo) => {
           const sellerId = fo.sellerOrders?.[0]?.sellerId
           const profile  = sellerId ? await getSellerProfile(sellerId) : {}
           return buildSlipHtml(fo, profile)
         })
-      )).join('')
-      printRawHtml(slipsHtml)
+      )
+      printRawHtml(slips)
       return true
     } catch (e) {
       alert('Could not load order details for printing.')

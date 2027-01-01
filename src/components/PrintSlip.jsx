@@ -5,7 +5,7 @@
  *   printSlips(orders, sellerProfile)
  *
  * Each order needs:
- *   { totalAmount, payments, items[], order: { deliveryName, deliveryAddressLine1,
+ *   { totalAmount, items[], order: { payments, deliveryName, deliveryAddressLine1,
  *     deliveryAddressLine2, deliveryCity, deliveryState, deliveryPostalCode, deliveryPhone } }
  *
  * sellerProfile needs:
@@ -13,6 +13,12 @@
  */
 
 import { numberToWords } from '../utils/numberToWords'
+
+// QNAYDS' India Post contract customer ID, the same on every label
+const INDIA_POST_CUSTOMER_ID = '1630430043'
+
+// 2 columns x 5 rows on each A4 sheet
+const LABELS_PER_PAGE = 10
 
 // Orders that have been confirmed and can have a parcel label
 const PRINTABLE_STATUSES = ['CONFIRMED', 'PROCESSING', 'SHIPPED']
@@ -28,6 +34,11 @@ export function buildSlipHtml(order, sellerProfile) {
 
   const codAmount = Math.round(Number(order.totalAmount || parent.totalAmount || 0))
   const codWords  = numberToWords(codAmount)
+
+  // Already paid online, so nothing is collected on delivery
+  const isPrepaid = (parent.payments || order.payments || [])
+    .some(p => p.method === 'ONLINE' && p.status === 'CAPTURED')
+  const paymentLine = isPrepaid ? '<strong>PREPAID</strong>' : `COD Rs. -${codAmount}(${codWords})`
 
   // Product names from items
   const productNames = (order.items || parent.orderItems || [])
@@ -49,7 +60,6 @@ export function buildSlipHtml(order, sellerProfile) {
   // TO — customer
   const to = {
     name:       (parent.deliveryName || '').toUpperCase(),
-    customerId: parent.user?.id || order.user?.id || parent.userId || '',
     addr1:      parent.deliveryAddressLine1 || '',
     addr2:      parent.deliveryAddressLine2 || '',
     city:       parent.deliveryCity || '',
@@ -58,37 +68,52 @@ export function buildSlipHtml(order, sellerProfile) {
     phone:      parent.deliveryPhone || '',
   }
 
-  const fromLines = [from.addr1, from.addr2, `${from.city},${from.state}`, from.pin].filter(Boolean).join('\n')
-  const toLines   = [to.addr1, to.addr2, `${to.city},${to.state}`, to.pin].filter(Boolean).join('\n')
+  const join = (parts, sep) => parts.filter(Boolean).join(sep)
+  const lines = (parts) => parts.filter(Boolean).map((l) => esc(l.toUpperCase())).join('<br>')
+  const fromLines = lines([from.addr1, from.addr2, join([from.city, from.pin], ',')])
+  const toLines   = lines([
+    to.addr1,
+    to.addr2,
+    to.city,
+    to.state && `STATE:${to.state}`,
+    to.pin && `PIN CODE:${to.pin}`,
+  ])
 
   return `
     <div class="slip">
-      <div class="slip-header">INDIA POST PARCEL CONTRACTUAL</div>
-      <div class="slip-cod">COD Rs.-${codAmount} (${codWords})</div>
-      <table class="addr-table">
-        <tr>
-          <td class="addr-cell">
-            <span class="label">FROM:</span>
-            <strong>${esc(from.name)}</strong><br>
-            ADDRESS:${esc(fromLines).replace(/\n/g,'<br>')}<br>
-            PHONE: <strong>${esc(from.phone)}</strong>
-          </td>
-          <td class="addr-cell">
-            <span class="label">TO:</span>
-            <strong>${esc(to.name)}</strong><br>
-            ${to.customerId ? `CUSTOMER ID: <strong>${esc(to.customerId)}</strong><br>` : ''}
-            ADDRESS:${esc(toLines).replace(/\n/g,'<br>')}<br>
-            PHONE NO:<strong>${esc(to.phone)}</strong>
-          </td>
-        </tr>
-      </table>
-      <div class="product-row">PRODUCT: ${esc(productNames.toUpperCase())}</div>
+      <div class="slip-head">
+        <div class="slip-header">INDIA POST PARCEL CONTRACTUAL</div>
+        <div class="slip-customer">CUSTOMER ID- ${INDIA_POST_CUSTOMER_ID}</div>
+        <div>${paymentLine}</div>
+      </div>
+      <div class="slip-addresses">
+        <div class="addr">
+          FROM:<br>
+          <strong>${esc(from.name)}</strong><br>
+          ${fromLines}<br>
+          PHONE: <strong>${esc(from.phone)}</strong>
+        </div>
+        <div class="addr">
+          TO:<br>
+          <strong>${esc(to.name)}</strong><br>
+          ADDRESS:${toLines}<br>
+          PHONE NO:<strong>${esc(to.phone)}</strong>
+        </div>
+      </div>
+      <div class="slip-product">PRODUCT : <strong>${esc(productNames.toUpperCase())}</strong></div>
     </div>
   `
 }
 
 // ── Open a hidden iframe, write the full page, and trigger browser print ─────
-export function printRawHtml(slipsHtml) {
+// slips: one label's HTML, or an array of them
+export function printRawHtml(slips) {
+  const list = [].concat(slips)
+  const pages = []
+  for (let i = 0; i < list.length; i += LABELS_PER_PAGE) {
+    pages.push(`<div class="page">${list.slice(i, i + LABELS_PER_PAGE).join('')}</div>`)
+  }
+
   const html = `<!DOCTYPE html>
 <html>
 <head>
@@ -96,73 +121,50 @@ export function printRawHtml(slipsHtml) {
 <title>Print Slips</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: Arial, sans-serif;
-    font-size: 11px;
-    background: #fff;
-    padding: 10mm;
-  }
+  @page { size: A4; margin: 8mm; }
+  body { font-family: Calibri, Carlito, Arial, sans-serif; color: #000; background: #fff; }
   .page {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6mm;
+    width: 194mm;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: 53mm;
+    gap: 2.5mm 4mm;
+    break-after: page;
   }
+  .page:last-of-type { break-after: auto; }
   .slip {
-    width: calc(50% - 3mm);
-    border: 1.5px solid #000;
-    padding: 6px 8px;
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
-  .slip-header {
-    font-weight: bold;
-    font-size: 11px;
-    text-align: center;
-    text-decoration: underline;
-    margin-bottom: 3px;
-    letter-spacing: 0.3px;
-  }
-  .slip-cod {
-    font-size: 10.5px;
-    margin-bottom: 4px;
-  }
-  .addr-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 4px;
-    table-layout: fixed;
-  }
-  .addr-cell {
-    width: 50%;
-    vertical-align: top;
-    padding: 3px 4px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
     border: 1px solid #000;
+    font-size: 12px;
+    line-height: 1.2;
     overflow-wrap: anywhere;
-    font-size: 10px;
-    line-height: 1.5;
   }
-  .label {
-    font-weight: bold;
-    display: block;
-  }
-  .product-row {
-    font-size: 10.5px;
-    font-weight: bold;
-    padding-top: 3px;
+  .slip-head, .addr, .slip-product { padding: 0.15em 0.6em; }
+  .slip-header { font-weight: bold; text-align: center; text-decoration: underline; }
+  .slip-customer { text-align: center; }
+  .slip-addresses {
+    flex: 1 0 auto;
+    display: grid;
+    grid-template-columns: 47% 53%;
     border-top: 1px solid #000;
-    margin-top: 3px;
+    border-bottom: 1px solid #000;
   }
-  @media print {
-    body { padding: 5mm; }
-    @page { margin: 10mm; size: A4; }
-  }
+  .addr { min-width: 0; }
+  .addr + .addr { border-left: 1px solid #000; }
 </style>
 </head>
 <body>
-  <div class="page">
-    ${slipsHtml}
-  </div>
+  ${pages.join('')}
   <script>
+    // Shrink the text of a label whose address or products are too long for it
+    document.querySelectorAll('.slip').forEach(function (slip) {
+      for (var size = 12; size > 5 && slip.scrollHeight > slip.clientHeight; size -= 0.5) {
+        slip.style.fontSize = size - 0.5 + 'px';
+      }
+    });
     window.onload = function() { window.print(); window.onafterprint = function() { window.close(); }; }
   </script>
 </body>
@@ -170,10 +172,11 @@ export function printRawHtml(slipsHtml) {
 
   const iframe = document.createElement('iframe')
   iframe.style.position = 'fixed'
-  iframe.style.right = '0'
-  iframe.style.bottom = '0'
-  iframe.style.width = '0'
-  iframe.style.height = '0'
+  // Off screen but A4 sized, so the label text can be measured before printing
+  iframe.style.left = '-10000px'
+  iframe.style.top = '0'
+  iframe.style.width = '210mm'
+  iframe.style.height = '297mm'
   iframe.style.border = 'none'
   document.body.appendChild(iframe)
   const doc = iframe.contentWindow.document
@@ -187,6 +190,5 @@ export function printRawHtml(slipsHtml) {
 }
 
 export function printSlips(orders, sellerProfile) {
-  const slipsHtml = orders.map(o => buildSlipHtml(o, sellerProfile)).join('')
-  printRawHtml(slipsHtml)
+  printRawHtml(orders.map(o => buildSlipHtml(o, sellerProfile)))
 }
