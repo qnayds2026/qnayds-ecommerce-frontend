@@ -40,13 +40,14 @@ export function buildSlipHtml(order, sellerProfile) {
 
   // TO — customer
   const to = {
-    name:  (parent.deliveryName || '').toUpperCase(),
-    addr1: parent.deliveryAddressLine1 || '',
-    addr2: parent.deliveryAddressLine2 || '',
-    city:  parent.deliveryCity || '',
-    state: parent.deliveryState || '',
-    pin:   parent.deliveryPostalCode || '',
-    phone: parent.deliveryPhone || '',
+    name:       (parent.deliveryName || '').toUpperCase(),
+    customerId: parent.user?.id || order.user?.id || '',
+    addr1:      parent.deliveryAddressLine1 || '',
+    addr2:      parent.deliveryAddressLine2 || '',
+    city:       parent.deliveryCity || '',
+    state:      parent.deliveryState || '',
+    pin:        parent.deliveryPostalCode || '',
+    phone:      parent.deliveryPhone || '',
   }
 
   const fromLines = [from.addr1, from.addr2, `${from.city},${from.state}`, from.pin].filter(Boolean).join('\n')
@@ -67,6 +68,7 @@ export function buildSlipHtml(order, sellerProfile) {
           <td class="addr-cell">
             <span class="label">TO:</span>
             <strong>${to.name}</strong><br>
+            ${to.customerId ? `CUSTOMER ID: <strong>${to.customerId}</strong><br>` : ''}
             ADDRESS:${toLines.replace(/\n/g,'<br>')}<br>
             PHONE NO:<strong>${to.phone}</strong>
           </td>
