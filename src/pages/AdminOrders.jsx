@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 import OrderActions from '../components/OrderActions'
 import BulkDeleteOrdersModal from '../components/BulkDeleteOrdersModal'
 import PrintLabelsModal from '../components/PrintLabelsModal'
-import { buildAdminSlips, isPrintable, printRawHtml } from '../components/PrintSlip'
+import { buildAdminSlips, isPrintable, isQCartShop, printRawHtml } from '../components/PrintSlip'
 
 // Status filter tabs (value '' means all orders)
 const tabs = [
@@ -149,7 +149,8 @@ function AdminOrders() {
   const [selected, setSelected] = useState(() => new Map())
   const [showBulkDelete, setShowBulkDelete] = useState(false)
 
-  const [confirmingPrint, setConfirmingPrint] = useState(false)
+  // Orders waiting for the print confirmation: { orders, skipped, fromSelection }
+  const [printJob, setPrintJob] = useState(null)
   const [printing, setPrinting] = useState(false)
   const printableSelected = [...selected.values()].filter(isPrintable)
 
@@ -185,50 +186,33 @@ function AdminOrders() {
     return profile
   }
 
-  const handlePrintOne = async (order) => {
-    try {
-      const detailRes = await apiRequest(`/admin/orders/${order.id}`)
-      const fullOrder = detailRes?.data || order
-      printRawHtml(await buildAdminSlips(fullOrder, getSellerProfile))
-    } catch (e) {
-      alert('Could not load order details for printing.')
-      console.error(e)
-    }
-  }
-
-  // Returns true when the labels were sent to the printer
-  const printOrders = async (list) => {
-    try {
-      const fullOrders = await Promise.all(
-        list.map(o => apiRequest(`/admin/orders/${o.id}`).then(r => r?.data || o))
-      )
-      const slips = await Promise.all(
-        fullOrders.map((fo) => buildAdminSlips(fo, getSellerProfile))
-      )
-      printRawHtml(slips.flat())
-      return true
-    } catch (e) {
-      alert('Could not load order details for printing.')
-      console.error(e)
-      return false
-    }
-  }
-
-  const handlePrintAll = async () => {
+  const handlePrintAll = () => {
     const confirmed = orders.filter(isPrintable)
     if (confirmed.length === 0) {
       alert('No confirmed/processing/shipped orders on this page to print.')
       return
     }
-    await printOrders(confirmed)
+    setPrintJob({ orders: confirmed })
   }
 
-  const handlePrintSelected = async () => {
+  const handlePrint = async (senderId) => {
     setPrinting(true)
-    const printed = await printOrders(printableSelected)
-    setPrinting(false)
-    setConfirmingPrint(false)
-    if (printed) clearSelection()
+    try {
+      const fullOrders = await Promise.all(
+        printJob.orders.map(o => apiRequest(`/admin/orders/${o.id}`).then(r => r?.data || o))
+      )
+      const slips = await Promise.all(
+        fullOrders.map((fo) => buildAdminSlips(fo, getSellerProfile, senderId))
+      )
+      printRawHtml(slips.flat())
+      if (printJob.fromSelection) clearSelection()
+    } catch (e) {
+      alert('Could not load order details for printing.')
+      console.error(e)
+    } finally {
+      setPrinting(false)
+      setPrintJob(null)
+    }
   }
 
   useEffect(() => {
@@ -457,7 +441,11 @@ function AdminOrders() {
           </button>
           <button
             type="button"
-            onClick={() => setConfirmingPrint(true)}
+            onClick={() => setPrintJob({
+              orders: printableSelected,
+              skipped: selected.size - printableSelected.length,
+              fromSelection: true,
+            })}
             disabled={printableSelected.length === 0}
             title={printableSelected.length === 0 ? 'Only confirmed, processing or shipped orders can be printed' : undefined}
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-[#2864F0] text-white hover:bg-[#2878C8] transition disabled:opacity-50"
@@ -476,13 +464,14 @@ function AdminOrders() {
         </div>
       )}
 
-      {confirmingPrint && (
+      {printJob && (
         <PrintLabelsModal
-          rows={printableSelected.map((o) => ({ id: o.id, number: o.orderNumber, name: o.user?.name }))}
-          skipped={selected.size - printableSelected.length}
+          rows={printJob.orders.map((o) => ({ id: o.id, number: o.orderNumber, name: o.user?.name }))}
+          skipped={printJob.skipped}
+          chooseSender={printJob.orders.some((o) => o.sellerOrders?.some((so) => isQCartShop(so.seller)))}
           printing={printing}
-          onCancel={() => setConfirmingPrint(false)}
-          onConfirm={handlePrintSelected}
+          onCancel={() => setPrintJob(null)}
+          onConfirm={handlePrint}
         />
       )}
 
@@ -608,7 +597,7 @@ function AdminOrders() {
                         )}
                         <button
                           type="button"
-                          onClick={() => handlePrintOne(order)}
+                          onClick={() => setPrintJob({ orders: [order] })}
                           className="flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-medium border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition whitespace-nowrap"
                           title="Print India Post slip"
                         >

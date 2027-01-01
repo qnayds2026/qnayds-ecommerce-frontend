@@ -1,8 +1,13 @@
+import { useState } from 'react'
 import { Printer } from 'lucide-react'
+import { QCART_SENDERS } from './PrintSlip'
 
 // Confirmation step before printing parcel labels.
 // rows: [{ id, number, name }]
-function PrintLabelsModal({ rows, skipped = 0, printing = false, onCancel, onConfirm }) {
+// chooseSender: some orders are from the QCart shop, which has two sender addresses.
+// onConfirm gets the chosen sender id.
+function PrintLabelsModal({ rows, skipped = 0, chooseSender = false, printing = false, onCancel, onConfirm }) {
+  const [senderId, setSenderId] = useState(QCART_SENDERS[0].id)
   const count = `parcel labels for ${rows.length} ${rows.length === 1 ? 'order' : 'orders'}`
 
   return (
@@ -23,12 +28,33 @@ function PrintLabelsModal({ rows, skipped = 0, printing = false, onCancel, onCon
             </li>
           ))}
         </ul>
+        {chooseSender && (
+          <fieldset className="mt-4">
+            <legend className="text-sm font-semibold text-[#101A30]">Sender for QCart orders</legend>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {QCART_SENDERS.map((s) => (
+                <label key={s.id}
+                  className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
+                    senderId === s.id ? 'border-[#2864F0] bg-blue-50' : 'border-gray-200'
+                  }`}>
+                  <input type="radio" name="sender" value={s.id} checked={senderId === s.id}
+                    onChange={() => setSenderId(s.id)} className="accent-[#2864F0]" />
+                  <span>
+                    <span className="block font-semibold text-[#101A30]">{s.label}</span>
+                    <span className="block text-xs text-[#52647D]">{s.place}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-[#52647D]">Other sellers' labels use their own address.</p>
+          </fieldset>
+        )}
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onCancel} disabled={printing}
             className="px-4 py-2 rounded-lg text-sm font-medium border border-gray-200 text-[#101A30] hover:bg-gray-50 disabled:opacity-50">
             Cancel
           </button>
-          <button type="button" onClick={onConfirm} disabled={printing || rows.length === 0}
+          <button type="button" onClick={() => onConfirm(senderId)} disabled={printing || rows.length === 0}
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-[#2864F0] text-white hover:bg-[#2878C8] disabled:opacity-50">
             <Printer size={15} /> {printing ? 'Preparing…' : 'Print'}
           </button>

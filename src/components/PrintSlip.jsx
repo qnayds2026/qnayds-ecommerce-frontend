@@ -2,7 +2,7 @@
  * PrintSlip — India Post Parcel Contractual label generator
  *
  * Usage:
- *   printSlips(orders, sellerProfile)
+ *   printSlips(orders, sellerProfile, senderId)
  *
  * Each order needs:
  *   { totalAmount, items[], order: { totalAmount, shippingCharge, resellerMarginTotal, payments, deliveryName, deliveryAddressLine1,
@@ -15,8 +15,31 @@
 import { getCodAmount } from '../utils/codAmount'
 import { numberToWords } from '../utils/numberToWords'
 
-// QNAYDS' India Post contract customer ID, the same on every label
+// QNAYDS' India Post contract customer ID, printed only on QCart shop labels
 const INDIA_POST_CUSTOMER_ID = '1630430043'
+
+// The QCart shop can send as either of these. Other sellers always use their own
+// saved shop details. Shop names are unique, and sellers can't rename a shop.
+const QCART_SHOP_NAME = 'QCart'
+export const isQCartShop = (seller) => seller?.shopName === QCART_SHOP_NAME
+
+export const QCART_SENDERS = [
+  {
+    id: 'QNAYDS_LLP',
+    label: 'QNAYDS LLP',
+    place: 'Iruvetty',
+    details: {
+      shopName: 'QNAYDS LLP',
+      addressLine1: 'Room No. 11/124,',
+      addressLine2: 'Thottilangadi P.O',
+      city: 'Iruvetty',
+      postalCode: '673639',
+      contactPhone: '7907564898',
+    },
+  },
+  // No details here: uses the address and phone saved for the QCart shop
+  { id: 'QCART', label: 'QCART', place: 'Manjeri' },
+]
 
 // 2 columns x 5 rows on each A4 sheet
 const LABELS_PER_PAGE = 10
@@ -30,7 +53,8 @@ const esc = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 // ── Single slip HTML (pure string — rendered into a hidden iframe) ────────────
-export function buildSlipHtml(order, sellerProfile) {
+// senderId: one of QCART_SENDERS, used only for the QCart shop's orders
+export function buildSlipHtml(order, sellerProfile, senderId) {
   const parent = order.order || order  // SellerOrder wraps inside .order; AdminOrder is flat
 
   // Already paid online, so nothing is collected on delivery
@@ -50,14 +74,18 @@ export function buildSlipHtml(order, sellerProfile) {
     .join(', ') || 'PRODUCT'
 
   // FROM — seller
+  const isQCart = isQCartShop(sellerProfile)
+  const chosen = isQCart && QCART_SENDERS.find((s) => s.id === senderId)
+  // Never guess which of the two addresses to print
+  if (isQCart && !chosen) throw new Error('Choose a sender for QCart orders')
+  const sender = (chosen && chosen.details) || sellerProfile
   const from = {
-    name:    (sellerProfile?.shopName || 'QNAYDS').toUpperCase(),
-    addr1:   sellerProfile?.addressLine1 || '',
-    addr2:   sellerProfile?.addressLine2 || '',
-    city:    sellerProfile?.city || '',
-    state:   sellerProfile?.state || '',
-    pin:     sellerProfile?.postalCode || '',
-    phone:   sellerProfile?.contactPhone || '',
+    name:    (sender?.shopName || '').toUpperCase(),
+    addr1:   sender?.addressLine1 || '',
+    addr2:   sender?.addressLine2 || '',
+    city:    sender?.city || '',
+    pin:     sender?.postalCode || '',
+    phone:   sender?.contactPhone || '',
   }
 
   // TO — customer
@@ -86,7 +114,7 @@ export function buildSlipHtml(order, sellerProfile) {
     <div class="slip">
       <div class="slip-head">
         <div class="slip-header">INDIA POST PARCEL CONTRACTUAL</div>
-        <div class="slip-customer">CUSTOMER ID- ${INDIA_POST_CUSTOMER_ID}</div>
+        ${isQCart ? `<div class="slip-customer">CUSTOMER ID- ${INDIA_POST_CUSTOMER_ID}</div>` : ''}
         <div>${paymentLine}</div>
       </div>
       <div class="slip-addresses">
@@ -110,14 +138,14 @@ export function buildSlipHtml(order, sellerProfile) {
 
 // Labels for a full admin order: one parcel per seller, leaving out sellers
 // whose part of a split order was cancelled or refunded.
-export async function buildAdminSlips(order, getSellerProfile) {
+export async function buildAdminSlips(order, getSellerProfile, senderId) {
   const all = order.sellerOrders || []
   const active = all.filter((so) => !['CANCELLED', 'REFUNDED'].includes(so.status))
   const sellerOrders = active.length ? active : all
   if (sellerOrders.length === 0) return [buildSlipHtml(order, {})]
   return Promise.all(
     sellerOrders.map(async (so) =>
-      buildSlipHtml({ ...so, order }, await getSellerProfile(so.sellerId))
+      buildSlipHtml({ ...so, order }, await getSellerProfile(so.sellerId), senderId)
     )
   )
 }
@@ -206,6 +234,6 @@ export function printRawHtml(slips) {
   }
 }
 
-export function printSlips(orders, sellerProfile) {
-  printRawHtml(orders.map(o => buildSlipHtml(o, sellerProfile)))
+export function printSlips(orders, sellerProfile, senderId) {
+  printRawHtml(orders.map(o => buildSlipHtml(o, sellerProfile, senderId)))
 }

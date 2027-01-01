@@ -9,7 +9,7 @@ import WhatsAppButton from '../../components/WhatsAppButton'
 import CallButton from '../../components/CallButton'
 import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../../utils/whatsapp'
 import OrderActions from '../../components/OrderActions'
-import { isPrintable, printSlips } from '../../components/PrintSlip'
+import { isPrintable, isQCartShop, printSlips } from '../../components/PrintSlip'
 import PrintLabelsModal from '../../components/PrintLabelsModal'
 import OrderSelectionBar from '../../components/OrderSelectionBar'
 import { useOrderSelection } from '../../utils/useOrderSelection'
@@ -125,8 +125,8 @@ function SellerOrders() {
 
   const { selected, toggle, setMany, refresh, clear } = useOrderSelection()
   const printableSelected = [...selected.values()].filter(isPrintable)
-  const [confirmingPrint, setConfirmingPrint] = useState(false)
-  const [printing, setPrinting] = useState(false)
+  // Orders waiting for the print confirmation: { orders, skipped, fromSelection, profile }
+  const [printJob, setPrintJob] = useState(null)
 
   // Seller profile cache for print slips (loaded once on demand)
   const sellerProfileRef = useRef(null)
@@ -138,42 +138,33 @@ function SellerOrders() {
     return sellerProfileRef.current
   }
 
-  const handlePrintOne = async (order) => {
+  const openPrint = async (job) => {
     try {
-      const profile = await getSellerProfile()
-      printSlips([order], profile)
+      setPrintJob({ ...job, profile: await getSellerProfile() })
     } catch (e) {
       console.error('Print failed', e)
-      alert(e.message || 'Could not print the label.')
+      alert(e.message || 'Could not load your shop details for printing.')
     }
   }
 
-  const handlePrintAll = async () => {
-    try {
-      const profile = await getSellerProfile()
-      const confirmed = orders.filter(isPrintable)
-      if (confirmed.length === 0) {
-        alert('No confirmed/processing/shipped orders on this page to print.')
-        return
-      }
-      printSlips(confirmed, profile)
-    } catch (e) {
-      console.error('Print failed', e)
-      alert(e.message || 'Could not print the label.')
+  const handlePrintAll = () => {
+    const confirmed = orders.filter(isPrintable)
+    if (confirmed.length === 0) {
+      alert('No confirmed/processing/shipped orders on this page to print.')
+      return
     }
+    openPrint({ orders: confirmed })
   }
 
-  const handlePrintSelected = async () => {
-    setPrinting(true)
+  const handlePrint = (senderId) => {
     try {
-      printSlips(printableSelected, await getSellerProfile())
-      clear()
+      printSlips(printJob.orders, printJob.profile, senderId)
+      if (printJob.fromSelection) clear()
     } catch (e) {
       console.error('Print failed', e)
       alert(e.message || 'Could not print the labels.')
     } finally {
-      setPrinting(false)
-      setConfirmingPrint(false)
+      setPrintJob(null)
     }
   }
 
@@ -344,17 +335,21 @@ function SellerOrders() {
       <OrderSelectionBar
         count={selected.size}
         printableCount={printableSelected.length}
-        onPrint={() => setConfirmingPrint(true)}
+        onPrint={() => openPrint({
+          orders: printableSelected,
+          skipped: selected.size - printableSelected.length,
+          fromSelection: true,
+        })}
         onClear={clear}
       />
 
-      {confirmingPrint && (
+      {printJob && (
         <PrintLabelsModal
-          rows={printableSelected.map((o) => ({ id: o.id, number: o.order?.orderNumber || `#${o.id.slice(-8).toUpperCase()}`, name: o.order?.deliveryName }))}
-          skipped={selected.size - printableSelected.length}
-          printing={printing}
-          onCancel={() => setConfirmingPrint(false)}
-          onConfirm={handlePrintSelected}
+          rows={printJob.orders.map((o) => ({ id: o.id, number: o.order?.orderNumber || `#${o.id.slice(-8).toUpperCase()}`, name: o.order?.deliveryName }))}
+          skipped={printJob.skipped}
+          chooseSender={isQCartShop(printJob.profile)}
+          onCancel={() => setPrintJob(null)}
+          onConfirm={handlePrint}
         />
       )}
 
@@ -496,7 +491,7 @@ function SellerOrders() {
                         <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
-                            onClick={() => handlePrintOne(o)}
+                            onClick={() => openPrint({ orders: [o] })}
                             className="text-xs text-blue-600 font-semibold hover:underline flex items-center gap-1"
                             title="Print slip"
                           >

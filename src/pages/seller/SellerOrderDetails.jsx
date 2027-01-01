@@ -14,7 +14,8 @@ import sellerService from '../../api/service/sellerService'
 import WhatsAppButton from '../../components/WhatsAppButton'
 import CallButton from '../../components/CallButton'
 import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../../utils/whatsapp'
-import { printSlips } from '../../components/PrintSlip'
+import { isQCartShop, printSlips } from '../../components/PrintSlip'
+import PrintLabelsModal from '../../components/PrintLabelsModal'
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 // NEW: CreditCard icon added
@@ -76,6 +77,8 @@ function SellerOrderDetails() {
   const navigate    = useNavigate()
 
   const [order,       setOrder]       = useState(null)
+  // Shop details, set while the print confirmation is open
+  const [printProfile, setPrintProfile] = useState(null)
   const [loading,     setLoading]     = useState(true)
   const [error,       setError]       = useState('')
 
@@ -207,19 +210,37 @@ function SellerOrderDetails() {
   // NEW: payment of the parent order (undefined for old orders)
   const payment      = parent?.payments?.[0]
 
-  const handlePrint = async () => {
+  const openPrint = async () => {
     try {
       const profileRes = await sellerService.getMyProfile()
-      const profile = profileRes?.data || {}
-      printSlips([order], profile)
+      setPrintProfile(profileRes?.data || {})
+    } catch (e) {
+      console.error('Print failed', e)
+      alert(e.message || 'Could not load your shop details for printing.')
+    }
+  }
+
+  const handlePrint = (senderId) => {
+    try {
+      printSlips([order], printProfile, senderId)
     } catch (e) {
       console.error('Print failed', e)
       alert(e.message || 'Could not print the label.')
+    } finally {
+      setPrintProfile(null)
     }
   }
 
   return (
     <div className="max-w-3xl space-y-5">
+      {printProfile && (
+        <PrintLabelsModal
+          rows={[{ id: order.id, number: parent?.orderNumber || `#${order.id.slice(-8).toUpperCase()}`, name: parent?.deliveryName }]}
+          chooseSender={isQCartShop(printProfile)}
+          onCancel={() => setPrintProfile(null)}
+          onConfirm={handlePrint}
+        />
+      )}
 
       {/* Header */}
       <div className="flex items-start gap-3">
@@ -234,7 +255,7 @@ function SellerOrderDetails() {
         </div>
         <button
           type="button"
-          onClick={handlePrint}
+          onClick={openPrint}
           className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-300 bg-blue-50 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition"
           title="Print India Post slip"
         >
