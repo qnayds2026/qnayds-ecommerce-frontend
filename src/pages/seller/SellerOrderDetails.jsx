@@ -390,6 +390,20 @@ function SellerOrderDetails() {
                           greeting: parent.deliveryName ? `Hello ${parent.deliveryName},` : 'Hello,',
                           orderNumber: parent.orderNumber,
                           items: order.items,
+                          address: {
+                            name: parent.deliveryName,
+                            line1: parent.deliveryAddressLine1,
+                            line2: parent.deliveryAddressLine2,
+                            city: parent.deliveryCity,
+                            state: parent.deliveryState,
+                            postalCode: parent.deliveryPostalCode,
+                            country: parent.deliveryCountry,
+                            phone: parent.deliveryPhone,
+                          },
+                          payment,
+                          shippingCharge: parent.shippingCharge,
+                          totalAmount: parent.totalAmount ?? order.totalAmount,
+                          askConfirmation: true,
                         })
                       )
                     const custCallHref =
