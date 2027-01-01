@@ -6,7 +6,8 @@ import DateFilter from '../components/seller/DateFilter'
 import { Link } from 'react-router-dom'
 import OrderActions from '../components/OrderActions'
 import BulkDeleteOrdersModal from '../components/BulkDeleteOrdersModal'
-import { printSlips, buildSlipHtml, printRawHtml } from '../components/PrintSlip'
+import PrintLabelsModal from '../components/PrintLabelsModal'
+import { buildSlipHtml, isPrintable, printRawHtml } from '../components/PrintSlip'
 
 // Status filter tabs (value '' means all orders)
 const tabs = [
@@ -148,6 +149,10 @@ function AdminOrders() {
   const [selected, setSelected] = useState(() => new Map())
   const [showBulkDelete, setShowBulkDelete] = useState(false)
 
+  const [confirmingPrint, setConfirmingPrint] = useState(false)
+  const [printing, setPrinting] = useState(false)
+  const printableSelected = [...selected.values()].filter(isPrintable)
+
   const clearSelection = () => setSelected(new Map())
   const allOnPageSelected = orders.length > 0 && orders.every((o) => selected.has(o.id))
   const someOnPageSelected = orders.some((o) => selected.has(o.id))
@@ -193,15 +198,11 @@ function AdminOrders() {
     }
   }
 
-  const handlePrintAll = async () => {
-    const confirmed = orders.filter(o => ['CONFIRMED','PROCESSING','SHIPPED'].includes(o.status))
-    if (confirmed.length === 0) {
-      alert('No confirmed/processing/shipped orders on this page to print.')
-      return
-    }
+  // Returns true when the labels were sent to the printer
+  const printOrders = async (list) => {
     try {
       const fullOrders = await Promise.all(
-        confirmed.map(o => apiRequest(`/admin/orders/${o.id}`).then(r => r?.data || o))
+        list.map(o => apiRequest(`/admin/orders/${o.id}`).then(r => r?.data || o))
       )
       const slipsHtml = (await Promise.all(
         fullOrders.map(async (fo) => {
@@ -211,10 +212,29 @@ function AdminOrders() {
         })
       )).join('')
       printRawHtml(slipsHtml)
+      return true
     } catch (e) {
       alert('Could not load order details for printing.')
       console.error(e)
+      return false
     }
+  }
+
+  const handlePrintAll = async () => {
+    const confirmed = orders.filter(isPrintable)
+    if (confirmed.length === 0) {
+      alert('No confirmed/processing/shipped orders on this page to print.')
+      return
+    }
+    await printOrders(confirmed)
+  }
+
+  const handlePrintSelected = async () => {
+    setPrinting(true)
+    const printed = await printOrders(printableSelected)
+    setPrinting(false)
+    setConfirmingPrint(false)
+    if (printed) clearSelection()
   }
 
   useEffect(() => {
@@ -235,7 +255,14 @@ function AdminOrders() {
 
         const res = await apiRequest(`/admin/orders?${params.toString()}`)
         if (!cancelled) {
-          setOrders(res.data?.orders || [])
+          const loaded = res.data?.orders || []
+          setOrders(loaded)
+          // Keep the statuses of selected orders current (e.g. after confirming one)
+          setSelected((prev) => {
+            const next = new Map(prev)
+            loaded.forEach((o) => next.has(o.id) && next.set(o.id, o))
+            return next
+          })
           const nextPagination = res.data?.pagination || { page: 1, totalPages: 1, total: 0 }
           setPagination(nextPagination)
           // Deleting can empty the last page, so step back to one that exists
@@ -436,6 +463,16 @@ function AdminOrders() {
           </button>
           <button
             type="button"
+            onClick={() => setConfirmingPrint(true)}
+            disabled={printableSelected.length === 0}
+            title={printableSelected.length === 0 ? 'Only confirmed, processing or shipped orders can be printed' : undefined}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-[#2864F0] text-white hover:bg-[#2878C8] transition disabled:opacity-50"
+          >
+            <Printer size={15} />
+            Print labels ({printableSelected.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setShowBulkDelete(true)}
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 text-white hover:bg-red-700 transition"
           >
@@ -443,6 +480,16 @@ function AdminOrders() {
             Delete permanently
           </button>
         </div>
+      )}
+
+      {confirmingPrint && (
+        <PrintLabelsModal
+          rows={printableSelected.map((o) => ({ id: o.id, number: o.orderNumber, name: o.user?.name }))}
+          skipped={selected.size - printableSelected.length}
+          printing={printing}
+          onCancel={() => setConfirmingPrint(false)}
+          onConfirm={handlePrintSelected}
+        />
       )}
 
       {showBulkDelete && (

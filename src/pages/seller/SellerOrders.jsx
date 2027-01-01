@@ -9,7 +9,10 @@ import WhatsAppButton from '../../components/WhatsAppButton'
 import CallButton from '../../components/CallButton'
 import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../../utils/whatsapp'
 import OrderActions from '../../components/OrderActions'
-import { printSlips } from '../../components/PrintSlip'
+import { isPrintable, printSlips } from '../../components/PrintSlip'
+import PrintLabelsModal from '../../components/PrintLabelsModal'
+import OrderSelectionBar from '../../components/OrderSelectionBar'
+import { useOrderSelection } from '../../utils/useOrderSelection'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ShoppingBag, ChevronLeft, ChevronRight, Download, Printer } from 'lucide-react'
@@ -120,6 +123,11 @@ function SellerOrders() {
   const [toDate,       setToDate]       = useState('')
   const [exporting,    setExporting]    = useState(false)
 
+  const { selected, toggle, setMany, refresh, clear } = useOrderSelection()
+  const printableSelected = [...selected.values()].filter(isPrintable)
+  const [confirmingPrint, setConfirmingPrint] = useState(false)
+  const [printing, setPrinting] = useState(false)
+
   // Seller profile cache for print slips (loaded once on demand)
   const sellerProfileRef = useRef(null)
 
@@ -142,7 +150,7 @@ function SellerOrders() {
   const handlePrintAll = async () => {
     try {
       const profile = await getSellerProfile()
-      const confirmed = orders.filter(o => ['CONFIRMED','PROCESSING','SHIPPED'].includes(o.status))
+      const confirmed = orders.filter(isPrintable)
       if (confirmed.length === 0) {
         alert('No confirmed/processing/shipped orders on this page to print.')
         return
@@ -153,7 +161,22 @@ function SellerOrders() {
     }
   }
 
+  const handlePrintSelected = async () => {
+    setPrinting(true)
+    try {
+      printSlips(printableSelected, await getSellerProfile())
+      clear()
+    } catch (e) {
+      console.error('Print failed', e)
+      alert('Could not load your shop details for printing.')
+    } finally {
+      setPrinting(false)
+      setConfirmingPrint(false)
+    }
+  }
+
   useEffect(() => {
+    clear()
     fetchOrders(1)
   }, [statusFilter, datePreset, fromDate, toDate])
 
@@ -192,6 +215,7 @@ function SellerOrders() {
     })
       .then(res => {
         setOrders(res?.data?.orders || [])
+        refresh(res?.data?.orders || [])
         setPagination(res?.data?.pagination || { page:1, limit:10, total:0, totalPages:1 })
       })
       .catch(err => setError(err.message))
@@ -315,6 +339,23 @@ function SellerOrders() {
 
       {error && <div className="bg-red-50 border border-red-200 rounded-2xl p-3 text-sm text-red-600">{error}</div>}
 
+      <OrderSelectionBar
+        count={selected.size}
+        printableCount={printableSelected.length}
+        onPrint={() => setConfirmingPrint(true)}
+        onClear={clear}
+      />
+
+      {confirmingPrint && (
+        <PrintLabelsModal
+          rows={printableSelected.map((o) => ({ id: o.id, number: o.order?.orderNumber || `#${o.id.slice(-8).toUpperCase()}`, name: o.order?.deliveryName }))}
+          skipped={selected.size - printableSelected.length}
+          printing={printing}
+          onCancel={() => setConfirmingPrint(false)}
+          onConfirm={handlePrintSelected}
+        />
+      )}
+
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         {loading ? (
           <div className="py-16 flex items-center justify-center">
@@ -332,6 +373,15 @@ function SellerOrders() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-100 bg-gray-50">
+                  <th className="pl-5 py-3 text-left">
+                    <input
+                    type="checkbox"
+                    aria-label="Select all orders on this page"
+                    checked={orders.every((o) => selected.has(o.id))}
+                    onChange={(e) => setMany(orders, e.target.checked)}
+                    className="h-4 w-4 accent-[#2864F0]"
+                  />
+                  </th>
                   {/* NEW: Customer & WhatsApp column added */}
                   {['Order ID','Date','Customer','Items','Amount','Payment','Status','Action'].map((h, i) => (
                     <th key={h} className={`px-5 py-3 text-xs font-semibold text-[#52647D] uppercase tracking-wide ${i===7?'text-right':'text-left'}`}>{h}</th>
@@ -371,6 +421,15 @@ function SellerOrders() {
                   const callHref = buildCallLink(buyerPhone)
                   return (
                     <tr key={o.id} className="hover:bg-[#F0F0F8] transition-colors">
+                      <td className="pl-5 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select order ${o.order?.orderNumber || o.id}`}
+                        checked={selected.has(o.id)}
+                        onChange={() => toggle(o)}
+                        className="h-4 w-4 accent-[#2864F0]"
+                      />
+                      </td>
                       <td className="px-5 py-3 font-mono text-xs text-[#101A30]">
                         <div>#{o.id.slice(-8).toUpperCase()}</div>
                         {o.order?.resellerId && (

@@ -14,6 +14,14 @@
 
 import { numberToWords } from '../utils/numberToWords'
 
+// Orders that have been confirmed and can have a parcel label
+const PRINTABLE_STATUSES = ['CONFIRMED', 'PROCESSING', 'SHIPPED']
+export const isPrintable = (order) => PRINTABLE_STATUSES.includes(order.status)
+
+// Names and addresses are typed by customers, so escape them before writing HTML
+const esc = (value) =>
+  String(value ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
 // ── Single slip HTML (pure string — rendered into a hidden iframe) ────────────
 export function buildSlipHtml(order, sellerProfile) {
   const parent = order.order || order  // SellerOrder wraps inside .order; AdminOrder is flat
@@ -41,7 +49,7 @@ export function buildSlipHtml(order, sellerProfile) {
   // TO — customer
   const to = {
     name:       (parent.deliveryName || '').toUpperCase(),
-    customerId: parent.user?.id || order.user?.id || '',
+    customerId: parent.user?.id || order.user?.id || parent.userId || '',
     addr1:      parent.deliveryAddressLine1 || '',
     addr2:      parent.deliveryAddressLine2 || '',
     city:       parent.deliveryCity || '',
@@ -61,20 +69,20 @@ export function buildSlipHtml(order, sellerProfile) {
         <tr>
           <td class="addr-cell">
             <span class="label">FROM:</span>
-            <strong>${from.name}</strong><br>
-            ADDRESS:${fromLines.replace(/\n/g,'<br>')}<br>
-            PHONE: <strong>${from.phone}</strong>
+            <strong>${esc(from.name)}</strong><br>
+            ADDRESS:${esc(fromLines).replace(/\n/g,'<br>')}<br>
+            PHONE: <strong>${esc(from.phone)}</strong>
           </td>
           <td class="addr-cell">
             <span class="label">TO:</span>
-            <strong>${to.name}</strong><br>
-            ${to.customerId ? `CUSTOMER ID: <strong>${to.customerId}</strong><br>` : ''}
-            ADDRESS:${toLines.replace(/\n/g,'<br>')}<br>
-            PHONE NO:<strong>${to.phone}</strong>
+            <strong>${esc(to.name)}</strong><br>
+            ${to.customerId ? `CUSTOMER ID: <strong>${esc(to.customerId)}</strong><br>` : ''}
+            ADDRESS:${esc(toLines).replace(/\n/g,'<br>')}<br>
+            PHONE NO:<strong>${esc(to.phone)}</strong>
           </td>
         </tr>
       </table>
-      <div class="product-row">PRODUCT: ${productNames.toUpperCase()}</div>
+      <div class="product-row">PRODUCT: ${esc(productNames.toUpperCase())}</div>
     </div>
   `
 }
@@ -122,12 +130,14 @@ export function printRawHtml(slipsHtml) {
     width: 100%;
     border-collapse: collapse;
     margin-bottom: 4px;
+    table-layout: fixed;
   }
   .addr-cell {
     width: 50%;
     vertical-align: top;
     padding: 3px 4px;
     border: 1px solid #000;
+    overflow-wrap: anywhere;
     font-size: 10px;
     line-height: 1.5;
   }
