@@ -1,10 +1,11 @@
 // File: src/pages/AdminOrders.jsx
 import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../services/api'
-import { Download, Printer } from 'lucide-react'
+import { Download, Printer, Trash2 } from 'lucide-react'
 import DateFilter from '../components/seller/DateFilter'
 import { Link } from 'react-router-dom'
 import OrderActions from '../components/OrderActions'
+import BulkDeleteOrdersModal from '../components/BulkDeleteOrdersModal'
 import { printSlips, buildSlipHtml, printRawHtml } from '../components/PrintSlip'
 
 // Status filter tabs (value '' means all orders)
@@ -143,6 +144,30 @@ function AdminOrders() {
   const [exporting, setExporting] = useState(false)
   const [dateFilter, setDateFilter] = useState({ datePreset: 'all', fromDate: '', toDate: '' })
   const { fromDate, toDate } = dateFilter
+  // Selected orders (order id -> order). Kept across pages, cleared when a filter changes.
+  const [selected, setSelected] = useState(() => new Map())
+  const [showBulkDelete, setShowBulkDelete] = useState(false)
+
+  const clearSelection = () => setSelected(new Map())
+  const allOnPageSelected = orders.length > 0 && orders.every((o) => selected.has(o.id))
+  const someOnPageSelected = orders.some((o) => selected.has(o.id))
+
+  const toggleOrders = (list, checked) => {
+    setSelected((prev) => {
+      const next = new Map(prev)
+      list.forEach((o) => (checked ? next.set(o.id, o) : next.delete(o.id)))
+      return next
+    })
+  }
+
+  const handleBulkDeleted = (deletedIds) => {
+    setSelected((prev) => {
+      const next = new Map(prev)
+      deletedIds.forEach((id) => next.delete(id))
+      return next
+    })
+    setReloadKey((k) => k + 1)
+  }
 
   // Print slip: fetch order detail + seller profile on demand
   const sellerProfileCache = useRef({}) // keyed by sellerId
@@ -211,7 +236,12 @@ function AdminOrders() {
         const res = await apiRequest(`/admin/orders?${params.toString()}`)
         if (!cancelled) {
           setOrders(res.data?.orders || [])
-          setPagination(res.data?.pagination || { page: 1, totalPages: 1, total: 0 })
+          const nextPagination = res.data?.pagination || { page: 1, totalPages: 1, total: 0 }
+          setPagination(nextPagination)
+          // Deleting can empty the last page, so step back to one that exists
+          if (page > 1 && page > nextPagination.totalPages) {
+            setPage(Math.max(1, nextPagination.totalPages))
+          }
         }
       } catch (err) {
         if (!cancelled) setError(err.message || 'Something went wrong')
@@ -227,18 +257,21 @@ function AdminOrders() {
   const handleTabChange = (value) => {
     setActiveTab(value)
     setPage(1)
+    clearSelection()
   }
 
   const handleSearchSubmit = (e) => {
     e.preventDefault()
     setSearch(searchInput.trim())
     setPage(1)
+    clearSelection()
   }
 
   const handleClearSearch = () => {
     setSearchInput('')
     setSearch('')
     setPage(1)
+    clearSelection()
   }
 
   // Mark a COD payment as collected (only for DELIVERED orders)
@@ -374,7 +407,7 @@ function AdminOrders() {
           datePreset={dateFilter.datePreset}
           fromDate={fromDate}
           toDate={toDate}
-          onChange={(val) => { setDateFilter(val); setPage(1) }}
+          onChange={(val) => { setDateFilter(val); setPage(1); clearSelection() }}
         />
       </div>
 
@@ -390,6 +423,36 @@ function AdminOrders() {
         </div>
       )}
 
+      {/* Actions for the selected orders */}
+      {selected.size > 0 && (
+        <div className="mt-5 flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
+          <p className="mr-auto text-sm font-semibold text-[#101A30]">{selected.size} selected</p>
+          <button
+            type="button"
+            onClick={clearSelection}
+            className="px-4 py-2 rounded-lg text-sm font-medium bg-white text-[#101A30] hover:bg-[#E4E4F2] transition"
+          >
+            Clear selection
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowBulkDelete(true)}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 text-white hover:bg-red-700 transition"
+          >
+            <Trash2 size={15} />
+            Delete permanently
+          </button>
+        </div>
+      )}
+
+      {showBulkDelete && (
+        <BulkDeleteOrdersModal
+          orders={[...selected.values()]}
+          onDeleted={handleBulkDeleted}
+          onClose={() => setShowBulkDelete(false)}
+        />
+      )}
+
       <div className="mt-5 bg-white rounded-xl shadow-sm overflow-x-auto">
         {loading ? (
           <p className="p-6 text-[#52647D]">Loading orders...</p>
@@ -399,6 +462,18 @@ function AdminOrders() {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-[#52647D] border-b border-gray-100">
+                <th className="pl-6 py-4">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all orders on this page"
+                    checked={allOnPageSelected}
+                    ref={(el) => {
+                      if (el) el.indeterminate = someOnPageSelected && !allOnPageSelected
+                    }}
+                    onChange={(e) => toggleOrders(orders, e.target.checked)}
+                    className="w-4 h-4 cursor-pointer accent-[#2864F0]"
+                  />
+                </th>
                 <th className="px-6 py-4 font-medium">Order #</th>
                 <th className="px-6 py-4 font-medium">Customer</th>
                 <th className="px-6 py-4 font-medium">Seller</th>
@@ -421,7 +496,19 @@ function AdminOrders() {
                 const canCollect = order.status === 'DELIVERED' && pendingCod
 
                 return (
-                  <tr key={order.id} className="border-b border-gray-50 last:border-0">
+                  <tr
+                    key={order.id}
+                    className={`border-b border-gray-50 last:border-0 ${selected.has(order.id) ? 'bg-blue-50/60' : ''}`}
+                  >
+                    <td className="pl-6 py-4">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select order ${order.orderNumber}`}
+                        checked={selected.has(order.id)}
+                        onChange={(e) => toggleOrders([order], e.target.checked)}
+                        className="w-4 h-4 cursor-pointer accent-[#2864F0]"
+                      />
+                    </td>
                     <td className="px-6 py-4 font-semibold text-[#101A30] whitespace-nowrap">
                       {order.orderNumber}
                     </td>
