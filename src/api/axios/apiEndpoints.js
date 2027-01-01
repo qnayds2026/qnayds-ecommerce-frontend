@@ -21,6 +21,7 @@ const SELLER_ENDPOINTS = {
   DELETE_IMAGE:    (id)        => `/images/${id}`,
 
   SELLER_ORDERS:                  '/seller/orders',
+  REJECT_ORDER:                     (id) => `/seller/orders/${id}/reject`,
   SELLER_ORDER:                   (id) => `/seller/orders/${id}`,
   UPDATE_ORDER_STATUS:            (id) => `/seller/orders/${id}/status`,
   CREATE_ORDER_SHIPMENT:          (id) => `/seller/orders/${id}/shipment`,

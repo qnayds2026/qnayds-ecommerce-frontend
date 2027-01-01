@@ -74,6 +74,12 @@ const sellerService = {
   getOrder: (orderId) =>
     sellerAxiosInstance.get(SELLER_ENDPOINTS.SELLER_ORDER(orderId)),
 
+  rejectOrder: (orderId, payload) =>
+    sellerAxiosInstance.post(SELLER_ENDPOINTS.REJECT_ORDER(orderId), payload),
+
+  deleteOrder: (orderId) =>
+    sellerAxiosInstance.delete(SELLER_ENDPOINTS.SELLER_ORDER(orderId)),
+
   updateOrderStatus: (orderId, payload) =>
     sellerAxiosInstance.patch(SELLER_ENDPOINTS.UPDATE_ORDER_STATUS(orderId), payload),
 

@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../services/api'
 import { Download, Printer } from 'lucide-react'
 import DateFilter from '../components/seller/DateFilter'
+import { Link } from 'react-router-dom'
+import OrderActions from '../components/OrderActions'
 import { printSlips, buildSlipHtml, printRawHtml } from '../components/PrintSlip'
 
 // Status filter tabs (value '' means all orders)
@@ -484,6 +486,28 @@ function AdminOrders() {
                         >
                           <Printer size={12} /> Print
                         </button>
+                        <Link to={`/admin/orders/${order.id}`} className="text-xs text-[#2864F0] font-semibold hover:underline whitespace-nowrap">
+                          View →
+                        </Link>
+                        <OrderActions
+                          status={order.status}
+                          orderLabel={order.orderNumber}
+                          onConfirm={
+                            payment?.method === 'COD'
+                              ? () => apiRequest(`/admin/orders/${order.id}/confirm`, { method: 'POST' })
+                              : undefined
+                          }
+                          onReject={(reason) =>
+                            apiRequest(`/admin/orders/${order.id}/reject`, {
+                              method: 'POST',
+                              body: JSON.stringify({ reason }),
+                            })
+                          }
+                          onDelete={() =>
+                            apiRequest(`/admin/orders/${order.id}`, { method: 'DELETE' })
+                          }
+                          onDone={() => setReloadKey((k) => k + 1)}
+                        />
                       </div>
                     </td>
                   </tr>
