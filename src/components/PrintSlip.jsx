@@ -42,10 +42,11 @@ export function buildSlipHtml(order, sellerProfile) {
     paymentLine = `COD Rs. -${codAmount}(${numberToWords(codAmount)})`
   }
 
-  // Product names from items
-  const productNames = (order.items || parent.orderItems || [])
-    .map(i => i.productName || i.product?.name || '')
-    .filter(Boolean)
+  // Products in this parcel with the ordered quantity, e.g. "SOLAR WALL LAMP x 2"
+  const products = (order.items || parent.orderItems || [])
+    .map(i => ({ name: i.productName || i.product?.name, quantity: i.quantity }))
+    .filter(i => i.name)
+    .map(i => `${i.name.toUpperCase()} x ${i.quantity}`)
     .join(', ') || 'PRODUCT'
 
   // FROM — seller
@@ -102,7 +103,7 @@ export function buildSlipHtml(order, sellerProfile) {
           PHONE NO:<strong>${esc(to.phone)}</strong>
         </div>
       </div>
-      <div class="slip-product">PRODUCT : <strong>${esc(productNames.toUpperCase())}</strong></div>
+      <div class="slip-product">PRODUCT : <strong>${esc(products)}</strong></div>
     </div>
   `
 }
