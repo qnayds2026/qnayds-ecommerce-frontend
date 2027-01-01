@@ -31,11 +31,11 @@ const STATUS_COLOR = {
 }
 
 /* seller-allowed next statuses via the status endpoint
-   NOTE: SHIPPED is NOT allowed here — only via POST /shipment which also
-   auto-transitions the order. Backend transition table from order-status.js:
+   NOTE: SHIPPED is NOT allowed here. The order becomes SHIPPED when its
+   shipment is moved to SHIPPED on the Shipments page. Backend transition table from order-status.js:
    PENDING_PAYMENT → CONFIRMED | CANCELLED
    CONFIRMED       → PROCESSING | CANCELLED
-   PROCESSING      → CANCELLED  (SHIPPED happens via shipment creation)
+   PROCESSING      → CANCELLED  (SHIPPED happens via the shipment)
    SHIPPED         → DELIVERED
    DELIVERED       → REFUNDED
 */
@@ -158,8 +158,9 @@ function SellerOrderDetails() {
     try {
       const payload = { status: statusForm.status }
       if (statusForm.note) payload.note = statusForm.note
-      const res = await sellerService.updateOrderStatus(orderId, payload)
-      setOrder(res?.data)
+      await sellerService.updateOrderStatus(orderId, payload)
+      // Reload: delivering an order also updates its shipment
+      fetchOrder()
       setStatusForm({ status:'', note:'' })
       setStatusSuccess('Order status updated successfully.')
     } catch (err) {
@@ -195,7 +196,10 @@ function SellerOrderDetails() {
   if (error)  return <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-sm text-red-600">{error}</div>
   if (!order) return null
 
-  const nextStatuses = NEXT_STATUS[order.status] || []
+  // The backend rejects DELIVERED for a shipment that was returned to origin
+  const isReturnedToOrigin = order.shipment?.status === 'RETURN_TO_ORIGIN'
+  const nextStatuses = (NEXT_STATUS[order.status] || [])
+    .filter(s => !(s === 'DELIVERED' && isReturnedToOrigin))
   const canShip      = ['CONFIRMED', 'PROCESSING'].includes(order.status) && !order.shipment
   // NEW: address fields come directly on the parent order
   const parent       = order.order
@@ -345,7 +349,7 @@ function SellerOrderDetails() {
                 <p className="text-sm text-[#52647D]">
                   {['DELIVERED','CANCELLED'].includes(order.status)
                     ? 'No shipment data.'
-                    : 'Shipment can be created once the order is in Processing status.'}
+                    : 'Shipment can be created once the order is confirmed.'}
                 </p>
               )}
             </div>
