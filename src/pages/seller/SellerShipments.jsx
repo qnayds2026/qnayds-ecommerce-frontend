@@ -29,7 +29,7 @@ const SHIPMENT_STATUS_COLOR = {
   RETURN_TO_ORIGIN:  'bg-gray-100    text-gray-600',
 }
 
-/* allowed next statuses per current status */
+/* allowed next statuses per current status (same rules as backend shipping-status.js) */
 const NEXT_SHIP_STATUS = {
   READY_TO_SHIP:    ['PACKED'],
   PACKED:           ['SHIPPED'],
@@ -79,7 +79,10 @@ function SellerShipments() {
       const payload = { status: updateForm.status }
       if (updateForm.description) payload.description = updateForm.description
       const res = await sellerService.updateShipmentStatus(shipmentId, payload)
-      setShipments(prev => prev.map(s => s.id === shipmentId ? res?.data : s))
+      // The response has no order items, so keep the ones already loaded
+      setShipments(prev => prev.map(s => s.id === shipmentId
+        ? { ...s, ...res?.data, sellerOrder: { ...s.sellerOrder, ...res?.data?.sellerOrder } }
+        : s))
       setUpdating(null)
       setUpdateForm({ status: '', description: '' })
     } catch (err) {
@@ -139,7 +142,8 @@ function SellerShipments() {
           {filteredShipments.map(ship => {
             const isExpanded = expanded === ship.id
             const isUpdating = updating === ship.id
-            const nextStatuses = NEXT_SHIP_STATUS[ship.status] || []
+            const isOrderCancelled = ship.sellerOrder?.status === 'CANCELLED'
+            const nextStatuses = isOrderCancelled ? [] : NEXT_SHIP_STATUS[ship.status] || []
             const orderNum = ship.sellerOrder?.order?.orderNumber || ship.sellerOrderId?.slice(-8).toUpperCase()
 
             return (
@@ -312,7 +316,7 @@ function SellerShipments() {
 
                     {nextStatuses.length === 0 && (
                       <p className="text-xs text-[#52647D] italic">
-                        {ship.status === 'DELIVERED' ? '✓ Delivered — no further updates needed.' : 'No further status updates available.'}
+                        {isOrderCancelled ? 'Order cancelled. No further updates available.' : ship.status === 'DELIVERED' ? '✓ Delivered — no further updates needed.' : 'No further status updates available.'}
                       </p>
                     )}
                   </div>
