@@ -6,7 +6,8 @@ import DateFilter from '../components/seller/DateFilter'
 import { Link } from 'react-router-dom'
 import OrderActions from '../components/OrderActions'
 import BulkDeleteOrdersModal from '../components/BulkDeleteOrdersModal'
-import { printSlips, buildSlipHtml, printRawHtml } from '../components/PrintSlip'
+import PrintLabelsModal from '../components/PrintLabelsModal'
+import { buildAdminSlips, isPrintable, isQCartShop, printRawHtml } from '../components/PrintSlip'
 
 // Status filter tabs (value '' means all orders)
 const tabs = [
@@ -148,6 +149,11 @@ function AdminOrders() {
   const [selected, setSelected] = useState(() => new Map())
   const [showBulkDelete, setShowBulkDelete] = useState(false)
 
+  // Orders waiting for the print confirmation: { orders, skipped, fromSelection }
+  const [printJob, setPrintJob] = useState(null)
+  const [printing, setPrinting] = useState(false)
+  const printableSelected = [...selected.values()].filter(isPrintable)
+
   const clearSelection = () => setSelected(new Map())
   const allOnPageSelected = orders.length > 0 && orders.every((o) => selected.has(o.id))
   const someOnPageSelected = orders.some((o) => selected.has(o.id))
@@ -180,40 +186,32 @@ function AdminOrders() {
     return profile
   }
 
-  const handlePrintOne = async (order) => {
-    try {
-      const detailRes = await apiRequest(`/admin/orders/${order.id}`)
-      const fullOrder = detailRes?.data || order
-      const sellerId = fullOrder.sellerOrders?.[0]?.sellerId || order.sellerOrders?.[0]?.sellerId
-      const sellerProfile = sellerId ? await getSellerProfile(sellerId) : {}
-      printRawHtml(buildSlipHtml(fullOrder, sellerProfile))
-    } catch (e) {
-      alert('Could not load order details for printing.')
-      console.error(e)
-    }
-  }
-
-  const handlePrintAll = async () => {
-    const confirmed = orders.filter(o => ['CONFIRMED','PROCESSING','SHIPPED'].includes(o.status))
+  const handlePrintAll = () => {
+    const confirmed = orders.filter(isPrintable)
     if (confirmed.length === 0) {
       alert('No confirmed/processing/shipped orders on this page to print.')
       return
     }
+    setPrintJob({ orders: confirmed })
+  }
+
+  const handlePrint = async (senderId) => {
+    setPrinting(true)
     try {
       const fullOrders = await Promise.all(
-        confirmed.map(o => apiRequest(`/admin/orders/${o.id}`).then(r => r?.data || o))
+        printJob.orders.map(o => apiRequest(`/admin/orders/${o.id}`).then(r => r?.data || o))
       )
-      const slipsHtml = (await Promise.all(
-        fullOrders.map(async (fo) => {
-          const sellerId = fo.sellerOrders?.[0]?.sellerId
-          const profile  = sellerId ? await getSellerProfile(sellerId) : {}
-          return buildSlipHtml(fo, profile)
-        })
-      )).join('')
-      printRawHtml(slipsHtml)
+      const slips = await Promise.all(
+        fullOrders.map((fo) => buildAdminSlips(fo, getSellerProfile, senderId))
+      )
+      printRawHtml(slips.flat())
+      if (printJob.fromSelection) clearSelection()
     } catch (e) {
       alert('Could not load order details for printing.')
       console.error(e)
+    } finally {
+      setPrinting(false)
+      setPrintJob(null)
     }
   }
 
@@ -235,7 +233,14 @@ function AdminOrders() {
 
         const res = await apiRequest(`/admin/orders?${params.toString()}`)
         if (!cancelled) {
-          setOrders(res.data?.orders || [])
+          const loaded = res.data?.orders || []
+          setOrders(loaded)
+          // Keep the statuses of selected orders current (e.g. after confirming one)
+          setSelected((prev) => {
+            const next = new Map(prev)
+            loaded.forEach((o) => next.has(o.id) && next.set(o.id, o))
+            return next
+          })
           const nextPagination = res.data?.pagination || { page: 1, totalPages: 1, total: 0 }
           setPagination(nextPagination)
           // Deleting can empty the last page, so step back to one that exists
@@ -436,6 +441,20 @@ function AdminOrders() {
           </button>
           <button
             type="button"
+            onClick={() => setPrintJob({
+              orders: printableSelected,
+              skipped: selected.size - printableSelected.length,
+              fromSelection: true,
+            })}
+            disabled={printableSelected.length === 0}
+            title={printableSelected.length === 0 ? 'Only confirmed, processing or shipped orders can be printed' : undefined}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-[#2864F0] text-white hover:bg-[#2878C8] transition disabled:opacity-50"
+          >
+            <Printer size={15} />
+            Print labels ({printableSelected.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setShowBulkDelete(true)}
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 text-white hover:bg-red-700 transition"
           >
@@ -443,6 +462,17 @@ function AdminOrders() {
             Delete permanently
           </button>
         </div>
+      )}
+
+      {printJob && (
+        <PrintLabelsModal
+          rows={printJob.orders.map((o) => ({ id: o.id, number: o.orderNumber, name: o.user?.name }))}
+          skipped={printJob.skipped}
+          chooseSender={printJob.orders.some((o) => o.sellerOrders?.some((so) => isQCartShop(so.seller)))}
+          printing={printing}
+          onCancel={() => setPrintJob(null)}
+          onConfirm={handlePrint}
+        />
       )}
 
       {showBulkDelete && (
@@ -567,7 +597,7 @@ function AdminOrders() {
                         )}
                         <button
                           type="button"
-                          onClick={() => handlePrintOne(order)}
+                          onClick={() => setPrintJob({ orders: [order] })}
                           className="flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-medium border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition whitespace-nowrap"
                           title="Print India Post slip"
                         >

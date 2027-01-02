@@ -5,7 +5,8 @@ import { apiRequest } from '../services/api'
 import WhatsAppButton from '../components/WhatsAppButton'
 import CallButton from '../components/CallButton'
 import { buildWhatsAppLink, buildCallLink, buildOrderWhatsAppMessage } from '../utils/whatsapp'
-import { buildSlipHtml, printRawHtml } from '../components/PrintSlip'
+import { buildAdminSlips, isQCartShop, printRawHtml } from '../components/PrintSlip'
+import PrintLabelsModal from '../components/PrintLabelsModal'
 
 const NEXT_STATUS = {
   PENDING_PAYMENT: ['CONFIRMED', 'CANCELLED'],
@@ -150,6 +151,7 @@ function AdminOrderDetails() {
   const { orderId } = useParams()
   const navigate = useNavigate()
   const [order, setOrder] = useState(null)
+  const [confirmingPrint, setConfirmingPrint] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
@@ -173,13 +175,15 @@ function AdminOrderDetails() {
     }
   }
 
-  const print = async () => {
+  const print = async (senderId) => {
     try {
-      const sellerId = order.sellerOrders?.[0]?.sellerId
-      const res = sellerId ? await apiRequest(`/admin/sellers/${sellerId}`) : null
-      printRawHtml(buildSlipHtml(order, res?.data || {}))
+      printRawHtml(await buildAdminSlips(order, async (sellerId) =>
+        (await apiRequest(`/admin/sellers/${sellerId}`))?.data || {}
+      , senderId))
     } catch (err) {
       setError(err.message)
+    } finally {
+      setConfirmingPrint(false)
     }
   }
 
@@ -218,7 +222,7 @@ function AdminOrderDetails() {
           <h2 className="text-xl font-bold text-[#101A30]">Order {order.orderNumber}</h2>
           <p className="text-xs text-[#52647D]">Placed {when(order.createdAt)}</p>
         </div>
-        <button type="button" onClick={print}
+        <button type="button" onClick={() => setConfirmingPrint(true)}
           className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-300 bg-blue-50 text-xs font-semibold text-blue-700">
           <Printer size={14} /> Print Slip
         </button>
@@ -226,6 +230,15 @@ function AdminOrderDetails() {
           {order.status}
         </span>
       </div>
+
+      {confirmingPrint && (
+        <PrintLabelsModal
+          rows={[{ id: order.id, number: order.orderNumber, name: order.user?.name }]}
+          chooseSender={order.sellerOrders?.some((so) => isQCartShop(so.seller))}
+          onCancel={() => setConfirmingPrint(false)}
+          onConfirm={print}
+        />
+      )}
 
       {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-3 text-sm">{error}</div>}
       {success && <div className="bg-green-50 border border-green-200 text-green-700 rounded-2xl p-3 text-sm">{success}</div>}
